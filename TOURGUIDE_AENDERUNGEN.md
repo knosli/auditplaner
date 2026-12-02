@@ -1,4 +1,4 @@
-# Tourguide und Handy-Navigation – Änderungen (Version 3.44 → 3.45)
+# Tourguide und Handy-Navigation – Änderungen (Version 3.44 → 3.46; die Nummer 3.45 belegte inzwischen «Personal manuell erfassen» auf main)
 
 Grundlage: Prüfbericht «Anliker_Tourguide_Navigation_CodeReview_3_44» und die vorbereiteten Funktionspatches. Die Patches wurden **nicht blind übernommen**:
 jede Funktion wurde gegen den echten Code von 3.44 verglichen, mehrere Integrationsfehler der Patches wurden gefunden und korrigiert (Abschnitt 3).
