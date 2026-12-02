@@ -1,17 +1,20 @@
 name: Deploy nach Infomaniak
 
-# Läuft nach jedem Merge/Push auf main und auf Knopfdruck (Actions → «Deploy nach Infomaniak» → Run workflow).
-# Fehlen die Zugangsdaten (Secrets), wird der Upload übersprungen und der Lauf bleibt grün.
+# Zwei Ziele, gleiche App:
+#   Branch «main» -> LIVE-Subdomain   (Secrets INFOMANIAK_PATH)
+#   Branch «test» -> TEST-Subdomain   (Secrets INFOMANIAK_TEST_PATH + eigene Test-Datenbank TEST_SUPABASE_URL/KEY)
+# Die Test-Kopie bekommt NUR beim Hochladen eine andere Datenbank-Verbindung; der App-Code im Repository bleibt gleich.
+# Fehlen Zugangsdaten, wird der Upload übersprungen und der Lauf bleibt grün. Anleitung: DEPLOY_INFOMANIAK.md.
 on:
   push:
-    branches: [main]
+    branches: [main, test]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-infomaniak
+  group: deploy-infomaniak-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -21,18 +24,26 @@ jobs:
       INFOMANIAK_HOST: ${{ secrets.INFOMANIAK_HOST }}
       INFOMANIAK_USER: ${{ secrets.INFOMANIAK_USER }}
       INFOMANIAK_PASSWORD: ${{ secrets.INFOMANIAK_PASSWORD }}
-      INFOMANIAK_PATH: ${{ secrets.INFOMANIAK_PATH }}
       INFOMANIAK_KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
+      LIVE_PATH: ${{ secrets.INFOMANIAK_PATH }}
+      TEST_PATH: ${{ secrets.INFOMANIAK_TEST_PATH }}
+      TEST_SB_URL: ${{ secrets.TEST_SUPABASE_URL }}
+      TEST_SB_KEY: ${{ secrets.TEST_SUPABASE_KEY }}
+      BRANCH: ${{ github.ref_name }}
     steps:
-      - name: Zugangsdaten prüfen
+      - name: Ziel und Zugangsdaten prüfen
         id: cfg
         run: |
-          if [ -z "$INFOMANIAK_HOST" ] || [ -z "$INFOMANIAK_USER" ] || [ -z "$INFOMANIAK_PASSWORD" ] || [ -z "$INFOMANIAK_PATH" ] || [ -z "$INFOMANIAK_KNOWN_HOSTS" ]; then
-            echo "::notice::Infomaniak-Zugangsdaten (Secrets) fehlen – Upload übersprungen. Siehe DEPLOY_INFOMANIAK.md."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
+          ready=true
+          case "$BRANCH" in
+            main) echo "TARGET=live" >> "$GITHUB_ENV"; echo "DEST=$LIVE_PATH" >> "$GITHUB_ENV"; [ -n "$LIVE_PATH" ] || ready=false ;;
+            test) echo "TARGET=test" >> "$GITHUB_ENV"; echo "DEST=$TEST_PATH" >> "$GITHUB_ENV"
+                  { [ -n "$TEST_PATH" ] && [ -n "$TEST_SB_URL" ] && [ -n "$TEST_SB_KEY" ]; } || ready=false ;;
+            *) echo "::notice::Branch $BRANCH wird nicht ausgeliefert (nur main und test)."; ready=false ;;
+          esac
+          if [ -z "$INFOMANIAK_HOST" ] || [ -z "$INFOMANIAK_USER" ] || [ -z "$INFOMANIAK_PASSWORD" ] || [ -z "$INFOMANIAK_KNOWN_HOSTS" ]; then ready=false; fi
+          [ "$ready" = true ] || echo "::notice::Zugangsdaten fehlen oder Branch wird nicht ausgeliefert – Upload übersprungen. Siehe DEPLOY_INFOMANIAK.md."
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         if: steps.cfg.outputs.ready == 'true'
@@ -46,7 +57,16 @@ jobs:
           cp deploy/htaccess-infomaniak.txt dist/.htaccess
           # Auf einer eigenen Subdomain liegt die App im Wurzelverzeichnis (GitHub Pages: /auditplaner/)
           sed -i 's#"/auditplaner/"#"/"#g' dist/manifest.json
-          grep -n '"start_url"\|"scope"' dist/manifest.json
+          if [ "$TARGET" = test ]; then
+            # Test-Kopie: eigene Datenbank, sichtbar als TEST gekennzeichnet, nicht für Suchmaschinen
+            sed -i "s#^const SB_DEFAULT_URL=.*#const SB_DEFAULT_URL='$TEST_SB_URL';#; s#^const SB_DEFAULT_KEY=.*#const SB_DEFAULT_KEY='$TEST_SB_KEY';#" dist/js/app.js
+            grep -q "$TEST_SB_URL" dist/js/app.js || { echo "::error::Test-Datenbank konnte nicht eingesetzt werden"; exit 1; }
+            if grep -q 'hepaappbedytamgdrzoo' dist/js/app.js; then echo "::error::Live-Datenbank steckt noch in der Test-Kopie – Abbruch"; exit 1; fi
+            sed -i 's#<title>Anliker Audit Planer</title>#<title>TEST – Anliker Audit Planer</title>#' dist/index.html
+            sed -i 's#"name": "Anliker Audit Planer"#"name": "TEST Audit Planer"#; s#"short_name": "Audit Planer"#"short_name": "TEST Planer"#' dist/manifest.json
+            printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
+          fi
+          grep -n '"start_url"\|"scope"\|"name"' dist/manifest.json
           find dist -type f | wc -l
 
       - name: Hochladen per SFTP
@@ -55,9 +75,8 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$INFOMANIAK_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # Nur ändern/ergänzen. Nicht mehr vorhandene Dateien bleiben auf dem Server (zum Aufräumen unten «--delete» ergänzen,
-          # aber nur, wenn der Zielordner ausschliesslich diese App enthält).
+          # Nur ändern/ergänzen. Nicht mehr vorhandene Dateien bleiben auf dem Server.
           lftp -c "set sftp:connect-program 'ssh -a -x -o StrictHostKeyChecking=yes -o PasswordAuthentication=yes'; \
             set net:max-retries 3; set net:timeout 30; \
             open -u \"$INFOMANIAK_USER\",\"$INFOMANIAK_PASSWORD\" sftp://$INFOMANIAK_HOST; \
-            mirror -R --verbose --parallel=3 dist \"$INFOMANIAK_PATH\""
+            mirror -R --verbose --parallel=3 dist \"$DEST\""

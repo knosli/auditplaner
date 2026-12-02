@@ -76,4 +76,4 @@ Der **Einsatzlisten-Konverter** gehört nach `tools/Einsatzlisten_Konverter.html
 
 ## Auslieferung (Infomaniak)
 
-Siehe `DEPLOY_INFOMANIAK.md`: Nach jedem Merge auf `main` lädt ein GitHub-Workflow die App per SFTP auf eine Subdomain hoch. GitHub Pages läuft parallel weiter.
+Siehe `DEPLOY_INFOMANIAK.md`: Branch `test` → Testadresse (eigene Test-Datenbank), Branch `main` → Live-Subdomain; ein GitHub-Workflow lädt die App per SFTP hoch. GitHub Pages läuft parallel weiter.
