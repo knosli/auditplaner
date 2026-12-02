@@ -1,0 +1,63 @@
+name: Deploy nach Infomaniak
+
+# Läuft nach jedem Merge/Push auf main und auf Knopfdruck (Actions → «Deploy nach Infomaniak» → Run workflow).
+# Fehlen die Zugangsdaten (Secrets), wird der Upload übersprungen und der Lauf bleibt grün.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-infomaniak
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      INFOMANIAK_HOST: ${{ secrets.INFOMANIAK_HOST }}
+      INFOMANIAK_USER: ${{ secrets.INFOMANIAK_USER }}
+      INFOMANIAK_PASSWORD: ${{ secrets.INFOMANIAK_PASSWORD }}
+      INFOMANIAK_PATH: ${{ secrets.INFOMANIAK_PATH }}
+      INFOMANIAK_KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
+    steps:
+      - name: Zugangsdaten prüfen
+        id: cfg
+        run: |
+          if [ -z "$INFOMANIAK_HOST" ] || [ -z "$INFOMANIAK_USER" ] || [ -z "$INFOMANIAK_PASSWORD" ] || [ -z "$INFOMANIAK_PATH" ] || [ -z "$INFOMANIAK_KNOWN_HOSTS" ]; then
+            echo "::notice::Infomaniak-Zugangsdaten (Secrets) fehlen – Upload übersprungen. Siehe DEPLOY_INFOMANIAK.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+
+      - name: Auslieferungs-Ordner bauen (nur die App, ohne Tests/Werkzeuge)
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          mkdir dist
+          cp -r index.html manifest.json sw.js css js vendor icon-192.png icon-512.png apple-touch-icon.png dist/
+          mkdir dist/supabase && cp supabase/setup.sql dist/supabase/
+          cp deploy/htaccess-infomaniak.txt dist/.htaccess
+          # Auf einer eigenen Subdomain liegt die App im Wurzelverzeichnis (GitHub Pages: /auditplaner/)
+          sed -i 's#"/auditplaner/"#"/"#g' dist/manifest.json
+          grep -n '"start_url"\|"scope"' dist/manifest.json
+          find dist -type f | wc -l
+
+      - name: Hochladen per SFTP
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$INFOMANIAK_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Nur ändern/ergänzen. Nicht mehr vorhandene Dateien bleiben auf dem Server (zum Aufräumen unten «--delete» ergänzen,
+          # aber nur, wenn der Zielordner ausschliesslich diese App enthält).
+          lftp -c "set sftp:connect-program 'ssh -a -x -o StrictHostKeyChecking=yes -o PasswordAuthentication=yes'; \
+            set net:max-retries 3; set net:timeout 30; \
+            open -u \"$INFOMANIAK_USER\",\"$INFOMANIAK_PASSWORD\" sftp://$INFOMANIAK_HOST; \
+            mirror -R --verbose --parallel=3 dist \"$INFOMANIAK_PATH\""

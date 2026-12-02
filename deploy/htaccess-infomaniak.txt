@@ -1,0 +1,18 @@
+# Wird beim Hochladen auf Infomaniak als «.htaccess» abgelegt (Apache). Alles in <IfModule>, damit nichts kaputtgeht, wenn ein Modul fehlt.
+
+# Immer über HTTPS (Pflicht für die PWA)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# Service Worker und Startseite nie zwischenspeichern (JS/CSS tragen ?v=… für die Versionierung)
+<IfModule mod_headers.c>
+  <FilesMatch "^(sw\.js|index\.html|manifest\.json)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+# Keine Verzeichnisliste
+Options -Indexes

@@ -69,6 +69,11 @@ Die App ist fest mit dem produktiven Supabase-Projekt verbunden (`SB_DEFAULT_URL
 | `vendor/` | feste Kopien der Bibliotheken (nicht ändern) |
 | `tests/` | `merge.test.js` und optionale Browser-Tests (`tests/tourguide/`) |
 | `tools/dev-server.js`, `start-lokal.bat` | lokaler Webserver |
+| `.github/workflows/`, `deploy/`, `DEPLOY_INFOMANIAK.md` | Auslieferung auf Infomaniak |
 | `TOURGUIDE_AENDERUNGEN.md` | Änderungsbericht zu Tourguide und Handy-Navigation |
 
-Der **Einsatzlisten-Konverter** (`Einsatzlisten_Konverter.html`) ist nicht Teil dieses Repositorys; er läuft eigenständig im Browser.
+Der **Einsatzlisten-Konverter** gehört nach `tools/Einsatzlisten_Konverter.html` (eigenständige HTML-Datei, läuft im Browser, keine Verbindung zum Planer, wird nicht mit der App ausgeliefert).
+
+## Auslieferung (Infomaniak)
+
+Siehe `DEPLOY_INFOMANIAK.md`: Nach jedem Merge auf `main` lädt ein GitHub-Workflow die App per SFTP auf eine Subdomain hoch. GitHub Pages läuft parallel weiter.
