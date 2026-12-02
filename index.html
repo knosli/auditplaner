@@ -1193,13 +1193,22 @@ if('serviceWorker' in navigator){
   <div style="background:var(--sf);border-radius:12px;width:640px;max-width:96vw;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)">
     <div style="padding:16px 22px 12px;flex-shrink:0;border-bottom:1px solid var(--bd)">
       <h3 style="font-size:15px;font-weight:700;color:var(--tx);margin-bottom:4px"><i class="ti ti-user-edit" style="color:var(--blue)"></i> Personal manuell erfassen</h3>
-      <p style="font-size:11px;color:var(--tx3);margin-bottom:10px">Für Einheiten ohne brauchbare Einsatzliste. Nur ausgefüllte Felder werden gespeichert (leer = unverändert). Ein vorhandener Wert derselben KW wird ersetzt. Der Status der Baustelle ändert sich nicht.</p>
+      <p style="font-size:11px;color:var(--tx3);margin-bottom:10px">Für Einheiten ohne brauchbare Einsatzliste. Fehlt eine Baustelle, unten bei «noch nicht erfasst» eintragen. Nur ausgefüllte Felder werden gespeichert (leer = unverändert). Ein vorhandener Wert derselben KW wird ersetzt. Der Status der Baustelle ändert sich nicht.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <div style="flex:1;min-width:200px"><label style="font-size:11px;color:var(--tx2);display:block;margin-bottom:3px">Abteilung</label><select id="pmb-dept" onchange="renderPersonalBulk()" style="width:100%;padding:7px 8px;border:1px solid var(--bd);border-radius:var(--rs);background:var(--sf2);color:var(--tx);font-size:12px"></select></div>
         <div style="width:170px"><label style="font-size:11px;color:var(--tx2);display:block;margin-bottom:3px">Kalenderwoche</label><select id="pmb-kw" onchange="renderPersonalBulk()" style="width:100%;padding:7px 8px;border:1px solid var(--bd);border-radius:var(--rs);background:var(--sf2);color:var(--tx);font-size:12px"></select></div>
       </div>
+      <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--tx2);cursor:pointer"><input type="checkbox" id="pmb-inact" onchange="renderPersonalBulk()"> Auch inaktive (alte) Baustellen anzeigen</label>
     </div>
-    <div id="pmb-list" style="flex:1;min-height:80px;overflow-y:auto"></div>
+    <div style="flex:1;min-height:80px;overflow-y:auto">
+      <div id="pmb-list"></div>
+      <div style="padding:12px 10px 14px;border-top:2px solid var(--bd);background:var(--sf2)">
+        <div style="font-size:12px;font-weight:700;color:var(--tx);margin-bottom:2px"><i class="ti ti-inbox" style="color:var(--blue)"></i> Baustellen, die noch nicht erfasst sind</div>
+        <div style="font-size:11px;color:var(--tx3);margin-bottom:8px">Name (und PSP, falls bekannt) kurz eintippen + Personen vor Ort. Beim Speichern kommen sie mit Abteilung und KW in die Sammelbox (Admin → 📥 Sammelbox) – dort «+ Neue Baustelle» oder «Zuordnen», das Personal wird dabei übernommen. Enter bei der Anzahl = neue Zeile.</div>
+        <div id="pmb-new"></div>
+        <button onclick="pmbNewRow(true)" style="margin-top:4px;padding:5px 12px;border-radius:6px;border:1px dashed var(--bd);background:transparent;color:var(--tx2);font-size:11px;cursor:pointer">+ Zeile</button>
+      </div>
+    </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;padding:12px 22px;border-top:1px solid var(--bd);flex-shrink:0">
       <button onclick="document.getElementById('pmb-bg').style.display='none'" style="padding:8px 16px;border-radius:var(--rs);border:1px solid var(--bd);background:var(--sf2);cursor:pointer;font-size:12px;color:var(--tx)">Schliessen</button>
       <button onclick="savePersonalBulk()" style="padding:8px 16px;border:none;border-radius:var(--rs);background:#10B981;color:#fff;font-size:12px;font-weight:600;cursor:pointer">✓ Speichern</button>
