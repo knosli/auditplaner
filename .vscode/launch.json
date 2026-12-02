@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "App in Edge debuggen (zuerst «App lokal starten»)",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://localhost:8080/",
+      "webRoot": "${workspaceFolder}"
+    },
+    {
+      "name": "App in Chrome debuggen (zuerst «App lokal starten»)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8080/",
+      "webRoot": "${workspaceFolder}"
+    }
+  ]
+}
