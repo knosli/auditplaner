@@ -36,3 +36,12 @@ Daten: Browser-localStorage + Supabase (eine Zeile `audit_state`, 3-Wege-Merge i
 7. **Regeln oben** (Version erhöht? Dialoge? Texte auf Deutsch (Schweiz)?).
 
 Befunde bitte mit Datei und Funktionsname, einem konkreten Beispiel (Eingabe → falsches Ergebnis) und einem Vorschlag für die Korrektur melden; Vermutungen als solche kennzeichnen.
+
+## Arbeitsablauf: Test vor Live (Infomaniak)
+
+- Entwickelt wird in Visual Studio Code auf einem eigenen Branch, nie direkt auf `main`.
+- Zum Ausprobieren: Branch auf `test` zusammenführen und pushen. Der Workflow `.github/workflows/deploy-infomaniak.yml`
+  lädt dann die App auf die Testadresse (eigene Test-Datenbank, Titel «TEST»). Die Live-Datenbank darf in der Test-Kopie nie vorkommen.
+- Erst nach erfolgreichem Test Pull Request nach `main` (= live). Nie ohne ausdrückliche Zustimmung des Nutzers mergen.
+- Einrichtung und Anleitung für Nicht-Fachleute: `DEPLOY_INFOMANIAK.md`. Der Nutzer ist kein Entwickler: Schritte einfach und genau erklären.
+- Der Einsatzlisten-Konverter liegt als eigenständige Datei in `tools/Einsatzlisten_Konverter.html` (keine Verbindung zum Planer, wird nicht ausgeliefert).
