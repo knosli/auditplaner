@@ -378,10 +378,10 @@ function renderMobPlan(){
       <div style="font-size:12px;color:var(--tx2)">${e.addr||''}</div>
       ${mobPersHTML(e)?`<div style="margin-top:5px">${mobPersHTML(e)}</div>`:''}
       ${e.bc?`<div style="font-size:11px;color:var(--tx3);margin-bottom:10px">BC: ${e.bc}</div>`:'<div style="margin-bottom:10px"></div>'}
-      <div style="display:flex;gap:8px">
-        <button onclick="mobQuickAuditFor(${e.id})" style="flex:1;padding:9px;background:#10B981;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">✓ Auditiert</button>
-        <button onclick="mobOpenMaps('${(e.addr||'').replace(/'/g,"\'")}','${(e.name||'').replace(/'/g,"\'")}');" style="padding:9px 14px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:13px">🗺️</button>
-        <button onclick="openMobPlanMenu(${e.id},'${p.date}')" style="padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:16px;line-height:1">⋯</button>
+      <div style="display:flex;gap:10px">
+        <button onclick="mobQuickAuditFor(${e.id})" style="flex:1;min-height:44px;padding:10px 9px;background:#10B981;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">✓ Auditiert</button>
+        <button onclick="mobOpenMaps('${(e.addr||'').replace(/'/g,"\'")}','${(e.name||'').replace(/'/g,"\'")}');" title="Navigieren (Google Maps ab aktuellem Standort)" aria-label="Navigieren" style="min-height:44px;padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:13px;white-space:nowrap;color:var(--tx)">🗺️ Navi</button>
+        <button onclick="openMobPlanMenu(${e.id},'${p.date}')" title="Stopp-Optionen (verschieben, absagen …)" aria-label="Stopp-Optionen" style="min-height:44px;min-width:44px;padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:18px;line-height:1;color:var(--tx)">⋯</button>
       </div>
     </div>`;
   },
@@ -396,10 +396,10 @@ function renderMobPlan(){
       ${mobPersHTML(e)?`<div style="margin-bottom:5px">${mobPersHTML(e)}</div>`:''}
       <div style="font-size:12px;color:var(--tx2);margin-bottom:${p.note?'4px':'10px'}">${e.addr||''}</div>
       ${p.note?`<div style="font-size:12px;color:#8B5CF6;margin-bottom:10px">📝 ${p.note}</div>`:''}
-      <div style="display:flex;gap:8px">
-        <button onclick="mobConfirmBerat(${p.id})" style="flex:1;padding:9px;background:#8B5CF6;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">💬 Durchgeführt</button>
-        <button onclick="mobOpenMaps('${(e.addr||'').replace(/'/g,"\'")}','${(e.name||'').replace(/'/g,"\'")}');" style="padding:9px 14px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:13px">🗺️</button>
-        <button onclick="openMobBeratMenu(${p.id})" style="padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:16px;line-height:1">⋯</button>
+      <div style="display:flex;gap:10px">
+        <button onclick="mobConfirmBerat(${p.id})" style="flex:1;min-height:44px;padding:10px 9px;background:#8B5CF6;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">💬 Durchgeführt</button>
+        <button onclick="mobOpenMaps('${(e.addr||'').replace(/'/g,"\'")}','${(e.name||'').replace(/'/g,"\'")}');" title="Navigieren (Google Maps ab aktuellem Standort)" aria-label="Navigieren" style="min-height:44px;padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:13px;white-space:nowrap;color:var(--tx)">🗺️ Navi</button>
+        <button onclick="openMobBeratMenu(${p.id})" title="Stopp-Optionen (verschieben, absagen …)" aria-label="Stopp-Optionen" style="min-height:44px;min-width:44px;padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:18px;line-height:1;color:var(--tx)">⋯</button>
       </div>
     </div>`;
   },
@@ -412,10 +412,10 @@ function renderMobPlan(){
       </div>
       <div style="font-size:16px;font-weight:700;color:var(--tx);margin-bottom:4px;line-height:1.3">${p.person}</div>
       <div style="margin-bottom:10px">${paInfoHTML(p,{edit:true})}</div>
-      <div style="display:flex;gap:8px">
-        <button onclick="mobConfirmPersonAudit(${p.id})" style="flex:1;padding:9px;background:#10B981;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">✓ Auditiert</button>
-        ${p.addr?`<button onclick="mobOpenMaps('${p.addr.replace(/'/g,"\'")}','${p.person.replace(/'/g,"\'")}');" style="padding:9px 14px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:13px">🗺️</button>`:''}
-        <button onclick="openMobPAMenu(${p.id})" style="padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:16px;line-height:1">⋯</button>
+      <div style="display:flex;gap:10px">
+        <button onclick="mobConfirmPersonAudit(${p.id})" style="flex:1;min-height:44px;padding:10px 9px;background:#10B981;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">✓ Auditiert</button>
+        ${p.addr?`<button onclick="mobOpenMaps('${p.addr.replace(/'/g,"\'")}','${p.person.replace(/'/g,"\'")}');" title="Navigieren (Google Maps ab aktuellem Standort)" aria-label="Navigieren" style="min-height:44px;padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:13px;white-space:nowrap;color:var(--tx)">🗺️ Navi</button>`:''}
+        <button onclick="openMobPAMenu(${p.id})" title="Stopp-Optionen (verschieben, absagen …)" aria-label="Stopp-Optionen" style="min-height:44px;min-width:44px;padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:18px;line-height:1;color:var(--tx)">⋯</button>
       </div>
     </div>`;
   },
@@ -435,15 +435,15 @@ function renderMobPlan(){
       ${r.ort?`<div style="font-size:12px;color:var(--tx2);margin-bottom:4px">🏷️ ${r.ort}</div>`:''}
       ${others.length?`<div style="font-size:11px;color:var(--tx3);margin-bottom:4px">👥 mit ${others.join(', ')}</div>`:''}
       ${r.note?`<div style="font-size:12px;color:${col};margin-bottom:10px">📝 ${r.note}</div>`:'<div style="height:6px"></div>'}
-      <div style="display:flex;gap:8px">
-        <button onclick="confirmRapport(${r.id})" style="flex:1;padding:9px;background:#10B981;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">✓ Teilgenommen</button>
-        ${r.addr?`<button onclick="mobOpenMaps('${r.addr.replace(/'/g,"\\'")}','${r.type.replace(/'/g,"\\'")}');" style="padding:9px 14px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:13px">🗺️</button>`:''}
-        <button onclick="openMobRPMenu(${r.id})" style="padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:16px;line-height:1">⋯</button>
+      <div style="display:flex;gap:10px">
+        <button onclick="confirmRapport(${r.id})" style="flex:1;min-height:44px;padding:10px 9px;background:#10B981;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">✓ Teilgenommen</button>
+        ${r.addr?`<button onclick="mobOpenMaps('${r.addr.replace(/'/g,"\\'")}','${r.type.replace(/'/g,"\\'")}');" title="Navigieren (Google Maps ab aktuellem Standort)" aria-label="Navigieren" style="min-height:44px;padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:13px;white-space:nowrap;color:var(--tx)">🗺️ Navi</button>`:''}
+        <button onclick="openMobRPMenu(${r.id})" title="Stopp-Optionen (verschieben, absagen …)" aria-label="Stopp-Optionen" style="min-height:44px;min-width:44px;padding:9px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;cursor:pointer;font-size:18px;line-height:1;color:var(--tx)">⋯</button>
       </div>
     </div>`;
   });
   html+=mobRouteBannerHTML(_stops);
-  _stops.forEach(st=>{html+=mobLegHTML(st);html+=_cardFns[st.type](st.ref);});
+  _stops.forEach(st=>{html+=mobLegHTML(st);html+='<div data-stop="1">'+_cardFns[st.type](st.ref)+'</div>';});
   html+=mobReturnLegHTML(_stops);
   // 3. Erledigte Audits (unten)
   dayAudits.forEach(e=>{
@@ -530,6 +530,8 @@ function mobPlanFor(id){
   showToast('📅 '+e.name+' geplant',2500);
 }
 let _mobGPSPos=null;
+// Startadresse direkt aus dem Handy-Tagesplan setzen und die Route neu rechnen
+async function mobSetStart(){await setStart();_mobAutoTried='';_mobNoStart='';renderMobPlan();mobAutoRouteSoon();}
 function mobSortByGPS(){
   const btn=document.getElementById('mob-gps-btn');
   if(!navigator.geolocation){showToast('GPS nicht verfügbar – Route startet an der Startadresse',3000);computeMobRoute();return;}
@@ -541,7 +543,7 @@ function mobSortByGPS(){
       computeMobRoute().finally(()=>{if(btn){btn.textContent='📍 ✓';btn.disabled=false;btn.style.background='#D1FAE5';}});
     },
     err=>{
-      if(btn){btn.textContent='📍 Sortieren';btn.disabled=false;btn.style.background='';}
+      if(btn){btn.textContent='📍 Route ab Standort';btn.disabled=false;btn.style.background='';}
       let msg='GPS nicht verfügbar';
       if(err.code===1)msg='GPS-Berechtigung verweigert – bitte in Browser-Einstellungen erlauben';
       else if(err.code===2)msg='Standort konnte nicht ermittelt werden';
@@ -684,7 +686,11 @@ function mobRouteBannerHTML(stops){
       '<div style="font-size:10px;color:var(--tx3);margin-top:6px;line-height:1.4">'+
       chunks.map((c,i)=>(chunks.length>1?'Etappe '+(i+1)+': ':'')+c.keys.map(k=>escH(r.coords[k].name)).join(' → ')+(c.last&&r.home?' → 🏠':'')).join('<br>')+
       '<br>Google Maps berechnet die Strecke selbst – Reihenfolge und Fahrzeit können leicht abweichen.</div>';
-  }else info='<div style="font-size:12px;color:var(--tx2)">⏳ Reihenfolge wird berechnet… <span style="color:var(--tx3)">(📍 Sortieren = neu ab aktuellem Standort)</span></div>';
+  }else if(_mobNoStart===_mobDate&&!_mobRouteBusy)info='<div style="font-size:13px;font-weight:700;color:#B45309">📍 Kein Startpunkt für die Route</div>'+
+    '<div style="font-size:12px;color:var(--tx2);margin-top:2px">Startadresse hinterlegen oder den aktuellen Standort verwenden.</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="ui-btn" style="min-height:44px" onclick="mobSetStart()">🏠 Startadresse hinterlegen</button>'+
+    '<button type="button" class="ui-btn" style="min-height:44px" onclick="mobSortByGPS()">📍 Route ab Standort</button></div>';
+  else info='<div style="font-size:12px;color:var(--tx2)">⏳ Reihenfolge wird berechnet…</div>';
   const warn=noCoord.length?'<div style="font-size:11px;color:#B45309;margin-top:8px">⚠ Ohne Kartenpunkt (nicht in der Navigation): '+noCoord.map(s=>escH(s.name)).join(', ')+'</div>':'';
   return '<div style="padding:12px 14px;background:var(--sf);border:1px solid var(--bd);border-radius:12px;margin-bottom:10px">'+
     info+warn+'<div style="display:flex;align-items:center;gap:6px;margin-top:8px">'+
@@ -701,7 +707,7 @@ function mobMapsChunks(r){
 // beginnt am letzten Ziel der vorherigen. Die letzte Etappe endet bei der Startadresse (Rückfahrt), falls vorhanden.
 function mobOpenTourMaps(chunk){
   const r=_mobRoute,all=mobCurrentDayStops();
-  if(!mobRouteValid(all)){showToast('Route zuerst aktualisieren (📍 Sortieren)',3000);return;}
+  if(!mobRouteValid(all)){showToast('Route zuerst aktualisieren (📍 Route ab Standort)',3000);return;}
   const chunks=mobMapsChunks(r);
   if(!Number.isInteger(chunk)||chunk<0||chunk>=chunks.length)return;
   const c=chunks[chunk],coord=k=>r.coords[k].lat+','+r.coords[k].lng;
@@ -808,6 +814,7 @@ function solveRoute(D,s,nodes,e){
   return seq;
 }
 let _mobRouteBusy=false;
+let _mobNoStart='';            // Datum, für das weder GPS noch Startadresse da war (Hinweis im Routen-Kasten)
 // Reihenfolge mit Fixterminen: minimiert zuerst die Verspätung gegenüber den festen Uhrzeiten, dann die Fahrzeit, dann das Ende.
 // Bis 8 freie Stopps werden ALLE Reihenfolgen durchgerechnet (im Modell optimal), darüber nur eine Einfüge-Heuristik.
 // Das Modell kennt Fahrzeit, Aufenthaltsdauer, Baustellen-Znüni/-Mittag – NICHT die eigene Pause und keinen Verkehr.
@@ -899,8 +906,9 @@ async function computeMobRoute(opts){
     const startKind=opts.start?(opts.startKind||'stop'):gpsFresh?'gps':'home';
     const fromLabel=opts.start?('ab '+(opts.startName||'letztem Stopp')):gpsFresh?'ab Standort':'ab Startadresse';
     if(date!==_mobDate)return;
-    if(!startPt||!mobGeo(startPt)){_mobRoute=null;if(!opts.silent||opts.warnNoStart)showToast('Kein GPS und keine Startadresse – bitte Standort oder Startadresse setzen',4000);return;}
+    if(!startPt||!mobGeo(startPt)){_mobRoute=null;_mobNoStart=date;if(!opts.silent||opts.warnNoStart)showToast('Kein GPS und keine Startadresse – bitte Standort oder Startadresse setzen',4000);return;}
     // Punkte: [Start, Stopp1..n, (Heim)]
+    _mobNoStart='';
     const pts=[startPt,...stops,...(home?[home]:[])];
     const{D,src,why}=await getDurationMatrix(pts);
     if(date!==_mobDate)return;   // Tag wurde während der Abfrage gewechselt: Ergebnis gehört nicht mehr zur Anzeige
@@ -1116,7 +1124,26 @@ function mobQuickAuditFor(id){
   document.getElementById('mob-audit-sel').textContent=e.name+' · '+e.addr;
   document.getElementById('mob-audit-sel').style.display='block';
   document.getElementById('mob-audit-date').value=_mobDate;
+  document.getElementById('mob-audit-res').style.display='none';
+  // Eigener, geplanter Stopp (heute oder früher): Datum und Auditor stehen fest -> nur Zusammenfassung + «Audit bestätigen»
+  const audSel=document.getElementById('mob-audit-aud');
+  const own=!!currentUser&&auditors.includes(currentUser)&&_mobDate<=today()&&plans.some(p=>p.bsId===id&&p.date===_mobDate&&p.auditor===currentUser);
+  if(own)audSel.value=currentUser;
+  mobAuditMode(own?'quick':'full');
   document.getElementById('mob-audit-bg').style.display='flex';
+}
+function mobAuditMode(m){
+  const quick=m==='quick',e=data.find(x=>x.id===_mobSelId);
+  const sum=document.getElementById('mob-audit-sum');
+  if(quick&&e){
+    const dt=document.getElementById('mob-audit-date').value,d=parseDate(dt);
+    const wd=['So','Mo','Di','Mi','Do','Fr','Sa'][d.getDay()];
+    sum.innerHTML=`<div style="font-weight:700">${pspPre(e.psp)}${escH(e.name)}</div><div style="color:var(--tx2);font-size:13px">${escH(e.addr||'')}</div>`+
+      `<div style="margin-top:6px">📅 ${dt===today()?'Heute, ':''}${wd} ${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()} · 👤 ${escH(document.getElementById('mob-audit-aud').value)}</div>`;
+  }
+  sum.style.display=quick&&e?'block':'none';
+  document.getElementById('mob-audit-chg').style.display=quick&&e?'block':'none';
+  document.getElementById('mob-audit-edit').style.display=quick&&e?'none':'block';
 }
 function closeMobAudit(){document.getElementById('mob-audit-bg').style.display='none';}
 
@@ -1145,12 +1172,15 @@ function confirmMobAudit(){
   const dt=document.getElementById('mob-audit-date').value;
   const aud=document.getElementById('mob-audit-aud').value;
   if(!dt||!aud){showToast('Datum und Auditor erforderlich');return;}
+  undoPoint('Audit erfasst – '+e.name,()=>{renderMobPlan();try{renderAll();}catch(x){}},'✓');   // vor jeder Änderung
   e.lastAudit=dt;e.lastKW=dateToKW(dt);e.auditor=aud;
   if(!e.auditHistory)e.auditHistory=[];
   if(!e.auditHistory.some(h=>h.date===dt))e.auditHistory.push({date:dt,kw:dateToKW(dt),auditor:aud});usageWF('audit:mob');
-  plans=plans.filter(p=>!(p.bsId===_mobSelId&&p.date<=dt));
+  const _sid=_mobSelId;
+  plans=plans.filter(p=>!(p.bsId===_sid&&p.date<=dt));
   log('Auditiert ✓',e.name,'#10B981',aud);
   closeMobAudit();saveNow();renderMobPlan();
-  showToast('✓ Audit erfasst – '+e.name,3000);
+  // Zum nächsten offenen Stopp scrollen (oberste geplante Karte)
+  setTimeout(()=>{const nx=document.querySelector('#mob-plan-list [data-stop]');if(nx)nx.scrollIntoView({behavior:'smooth',block:'center'});},50);
 }
 

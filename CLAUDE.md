@@ -11,8 +11,8 @@ Beratungen, Rapporten und Ferien der Auditoren. Sprache der Oberfläche: Deutsch
 - Vor jedem PR: App im Browser laden (Desktop- und Mobile-Breite) und in der Konsole
   prüfen, dass keine JavaScript-Fehler auftreten.
 - Bei jeder Änderung an der App die Versionsnummer erhöhen, und zwar überall in
-  `index.html`: im Header (`<span ... title="Version">v3.50</span>`) und in den Links
-  `css/style.css?v=3.50`, `js/merge.js?v=3.50` und allen `js/app/*.js?v=3.50`. Der `?v=`-Zusatz
+  `index.html`: im Header (`<span ... title="Version">v3.51</span>`) und in den Links
+  `css/style.css?v=3.51`, `js/merge.js?v=3.51` und allen `js/app/*.js?v=3.51`. Der `?v=`-Zusatz
   sorgt dafür, dass Browser nach einem Update keine alte Datei aus dem Cache verwenden.
 - Tests für die Zusammenführung: `node tests/merge.test.js` (muss grün sein).
 - Keine Browser-Dialoge (`confirm`, `prompt`, `alert`): `askConfirm()`, `askText()`,
@@ -102,10 +102,13 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
 - `06-rapporte` Rapporte (inkl. ICS-Export)
 - `07-kw-planung` KW-Planung / Kalender (`renderKW`, Wochenansicht)
 - `09-handy` Mobile-Ansicht (`toggleMobileView`, `renderMobPlan`, Routen via OpenRouteService)
-  Handy startet in der Mobile-Ansicht (Inline-Script `#mob-hide` + CSS `body:not(.full-view)`); «✕ Normal»
+  Handy startet in der Mobile-Ansicht (Inline-Script `#mob-hide` + CSS `body:not(.full-view)`); «🖥 Vollansicht»
   setzt `body.full-view` + `sessionStorage.ap_full` (gilt für die Sitzung), zurück über «📱 Handy» (`#mob-back`)
   Unter 1024 px darf nichts breiter als der Bildschirm sein (Tabs/Statistik scrollen seitlich), sonst zoomt
   das Handy heraus. `manifest.json`: `orientation: any` (Querformat erlaubt)
+  Audit am Handy (`mobQuickAuditFor`/`mobAuditMode`/`confirmMobAudit`): eigener geplanter Stopp (heute/früher) → nur Zusammenfassung +
+  «Audit bestätigen» («Datum oder Auditor ändern» klappt die Felder auf), danach Rückgängig (`undoPoint(...,'✓')`) und Sprung zum nächsten Stopp (`[data-stop]`);
+  Stopp-Knöpfe ≥ 44 px («🗺️ Navi», «⋯» = Stopp-Optionen); ohne GPS/Startadresse zeigt der Routen-Kasten «Kein Startpunkt» (`_mobNoStart`, `mobSetStart`)
   Handy-Route (`computeMobRoute`): ohne Fixzeiten `solveRoute` (reine Fahrzeit, bis 12 Stopps exakt); mit Fixzeiten (`p.time`, `fixVisit`, Beratungen)
   `solveMobTimedRoute` (Verspätung → Fahrzeit → Ende; bis 8 freie Stopps alle Reihenfolgen, sonst Heuristik; kein exakter Zeitfenster-Solver).
   Start: zuletzt ERLEDIGTER Stopp (Beleg `mobStopDone`, nie ein gelöschter) > frischer GPS (< 15 min, `_mobGPSTime`) > Startadresse;
@@ -182,6 +185,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Einordnung in Eimer: `piClassify` (auch nach manuellem «Zuordnen» in `piResolveUnknown`: Zeile wird mit einer schon vorhandenen
   Zeile derselben Baustelle zusammengefasst, sonst landet sie in zwei Eimern); Häkchen der Vorschau bleiben beim Neuzeichnen
   erhalten (`_piPending.ticks`)
+  Temporäre: «Nur offene anzeigen» (`ap_tw_open`), «📋 Nächste offene kopieren» (`twCopyNext`); Admin-Menü oben Gruppe «Häufig» (Import, Temporäre, Sammelbox)
   Temporäre Mitarbeitende: «kopiert»-Haken pro Personal-Nr für den laufenden Monat (`deptMeta._twCopied`, `twCopied`/`copyTempPnr`),
   bleibt über Importe erhalten, im neuen Monat wieder offen
   «+ Neue Baustelle» aus Import/Sammelbox/Kundendienst: Personal wird beim Speichern übernommen

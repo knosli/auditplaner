@@ -799,8 +799,12 @@ function piCollectUnknown(idx){
   piRenderPreview();
 }
 // ═══ Temporäre Mitarbeitende (aus Personal-Import) ═══
+function twOpenOnly(){try{return localStorage.getItem('ap_tw_open')==='1';}catch(e){return false;}}
+function twSetOpenOnly(v){try{localStorage.setItem('ap_tw_open',v?'1':'');}catch(e){}openTempWorkers();}
 function openTempWorkers(){
-  const list=window._tempWorkers||[];
+  const all=window._tempWorkers||[],oo=twOpenOnly();
+  const list=oo?all.filter(t=>!twCopied(t.pnr)):all;
+  const cb=document.getElementById('tw-open-only');if(cb)cb.checked=oo;
   const tbody=document.getElementById('tw-list');
   if(tbody){
     tbody.innerHTML=list.length?list.map((t,i)=>{
@@ -818,7 +822,7 @@ function openTempWorkers(){
         <td style="padding:6px 8px;color:var(--tx3)">${t.quelle||''}</td>
       </tr>`;
     }).join('')
-      :`<tr><td colspan="2" style="padding:14px 8px;text-align:center;color:var(--tx3)">Keine temporären Mitarbeitenden importiert.</td></tr>`;
+      :`<tr><td colspan="2" style="padding:14px 8px;text-align:center;color:var(--tx3)">${all.length?'✓ Alle diesen Monat kopiert.':'Keine temporären Mitarbeitenden importiert.'}</td></tr>`;
   }
   twCopiedInfo();
   document.getElementById('tw-bg').style.display='flex';
@@ -829,16 +833,25 @@ function twMonth(){return today().slice(0,7);}
 function twCopied(pnr){return((deptMeta._twCopied||{})[pnr])===twMonth();}
 function twBtnHTML(pnr){
   const c=twCopied(pnr);
-  return`<button onclick="copyTempPnr('${pnr}',this)" title="${c?'Diesen Monat kopiert – nochmals kopieren':'Personal-Nr kopieren'}" style="border:none;background:${c?'#D1FAE5':'var(--sf2)'};border-radius:5px;padding:2px 5px;cursor:pointer;font-size:11px;color:${c?'#047857':'var(--tx2)'};font-weight:${c?'700':'400'};line-height:1">${c?'✓':'📋'}</button>`;
+  return`<button onclick="copyTempPnr('${pnr}',this)" title="${c?'Diesen Monat kopiert – nochmals kopieren':'Personal-Nr kopieren'}" style="border:none;background:${c?'#D1FAE5':'var(--sf2)'};border-radius:6px;padding:6px 10px;min-width:36px;min-height:32px;cursor:pointer;font-size:13px;color:${c?'#047857':'var(--tx2)'};font-weight:${c?'700':'400'};line-height:1">${c?'✓':'📋'}</button>`;
 }
 function copyTempPnr(pnr,btn){
-  navigator.clipboard.writeText(pnr).then(()=>{
+  return navigator.clipboard.writeText(pnr).then(()=>{
     deptMeta._twCopied=deptMeta._twCopied||{};
     deptMeta._twCopied[pnr]=twMonth();
     saveDepts();
-    btn.outerHTML=twBtnHTML(pnr);
-    twCopiedInfo();
-  }).catch(()=>showToast('⚠ Kopieren nicht möglich',2500));
+    if(twOpenOnly()||!btn)openTempWorkers();else{btn.outerHTML=twBtnHTML(pnr);twCopiedInfo();}
+    return true;
+  }).catch(()=>{showToast('⚠ Kopieren nicht möglich',2500);return false;});
+}
+// Kopiert die erste noch nicht kopierte Personal-Nr (Reihenfolge der Liste) und meldet, wie viele noch offen sind
+function twCopyNext(){
+  const list=window._tempWorkers||[];
+  const t=list.find(x=>!twCopied(x.pnr));
+  if(!t){showToast(list.length?'✓ Alle diesen Monat kopiert':'Keine temporären Mitarbeitenden',2500);return;}
+  copyTempPnr(t.pnr,null).then(ok=>{if(!ok)return;
+    const rest=new Set(list.filter(x=>!twCopied(x.pnr)).map(x=>x.pnr)).size;
+    showToast(`📋 ${t.pnr} kopiert${t.quelle?' ('+t.quelle+')':''} – noch ${rest} offen`,3000);});
 }
 function twResetCopied(){deptMeta._twCopied={};saveDepts();openTempWorkers();}
 function twCopiedInfo(){
