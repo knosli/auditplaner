@@ -2,8 +2,8 @@ name: Test-Kopie veröffentlichen
 
 # Branch «test» -> https://knosli.github.io/auditplaner-test/ (eigenes Repository knosli/auditplaner-test, GitHub Pages)
 # Die Test-Kopie bekommt beim Hochladen die Test-Datenbank (Secrets TEST_SUPABASE_URL/KEY), Titel «TEST» und
-# eigene Browser-Speicher-Schlüssel (deploy/test-head.html). Der App-Code im Repository bleibt gleich.
-# Zugang zum Test-Repository: Deploy-Key (Secret TEST_DEPLOY_KEY). Anleitung: DEPLOY_INFOMANIAK.md.
+# eigene Browser-Speicher-Schlüssel (deploy/test-head.html); Bau und Prüfungen: deploy/build-test.sh.
+# Zugang zum Test-Repository: Deploy-Key (Secret TEST_DEPLOY_KEY). Anleitung: TESTUMGEBUNG.md.
 on:
   push:
     branches: [test]
@@ -25,37 +25,26 @@ jobs:
       TEST_SB_KEY: ${{ secrets.TEST_SUPABASE_KEY }}
       DEPLOY_KEY: ${{ secrets.TEST_DEPLOY_KEY }}
       TARGET_REPO: knosli/auditplaner-test
-      BASE: /auditplaner-test/
+      # Optional eigene Adresse (Repository-Variable TEST_DOMAIN, z.B. test.example.ch): eigene Origin, getrennt von Live.
+      # Ohne: https://knosli.github.io/auditplaner-test/ (gleiche Origin wie Live, nur Speicher-Präfix als Schutz).
+      TEST_DOMAIN: ${{ vars.TEST_DOMAIN }}
     steps:
       - name: Zugangsdaten prüfen
         run: |
           if [ -z "$TEST_SB_URL" ] || [ -z "$TEST_SB_KEY" ] || [ -z "$DEPLOY_KEY" ]; then
-            echo "::error::Secrets TEST_SUPABASE_URL, TEST_SUPABASE_KEY oder TEST_DEPLOY_KEY fehlen. Siehe DEPLOY_INFOMANIAK.md."; exit 1
+            echo "::error::Secrets TEST_SUPABASE_URL, TEST_SUPABASE_KEY oder TEST_DEPLOY_KEY fehlen. Siehe TESTUMGEBUNG.md."; exit 1
           fi
 
       - uses: actions/checkout@v4
 
-      - name: Test-Kopie bauen (nur die App, ohne Tests/Werkzeuge)
+      - name: Pfad bestimmen
         run: |
-          mkdir dist
-          cp -r index.html manifest.json sw.js css js vendor icon-192.png icon-512.png apple-touch-icon.png dist/
-          mkdir dist/supabase && cp supabase/setup.sql dist/supabase/
-          # Adresse der Test-Seite statt /auditplaner/
-          sed -i "s#\"/auditplaner/\"#\"$BASE\"#g" dist/manifest.json
-          # Eigene Datenbank
-          SBF=$(grep -rl "^const SB_DEFAULT_URL=" dist/js); [ "$(echo "$SBF" | wc -w)" = 1 ] || { echo "::error::Datei mit SB_DEFAULT_URL nicht eindeutig gefunden"; exit 1; }
-          sed -i "s#^const SB_DEFAULT_URL=.*#const SB_DEFAULT_URL='$TEST_SB_URL';#; s#^const SB_DEFAULT_KEY=.*#const SB_DEFAULT_KEY='$TEST_SB_KEY';#" "$SBF"
-          grep -q "$TEST_SB_URL" "$SBF" || { echo "::error::Test-Datenbank konnte nicht eingesetzt werden"; exit 1; }
-          if grep -rq 'hepaappbedytamgdrzoo' dist; then echo "::error::Live-Datenbank steckt noch in der Test-Kopie – Abbruch"; exit 1; fi
-          # Eigener Browser-Speicher (Live und Test teilen sich sonst knosli.github.io) + TEST-Schild; muss vor allen anderen Scripts stehen
-          sed -i '/<head>/r deploy/test-head.html' dist/index.html
-          grep -q "aptest:" dist/index.html || { echo "::error::Speicher-Trennung fehlt – Abbruch"; exit 1; }
-          sed -i 's#<title>Anliker Audit Planer</title>#<title>TEST – Anliker Audit Planer</title>#' dist/index.html
-          sed -i 's#"name": "Anliker Audit Planer"#"name": "TEST Audit Planer"#; s#"short_name": "Audit Planer"#"short_name": "TEST Planer"#' dist/manifest.json
-          printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
-          touch dist/.nojekyll
-          grep -n '"start_url"\|"scope"\|"name"' dist/manifest.json
-          find dist -type f | wc -l
+          if [ -n "$TEST_DOMAIN" ]; then echo "BASE=/" >> "$GITHUB_ENV"; echo "URL=https://$TEST_DOMAIN/" >> "$GITHUB_ENV"
+          else echo "BASE=/auditplaner-test/" >> "$GITHUB_ENV"; echo "URL=https://knosli.github.io/auditplaner-test/" >> "$GITHUB_ENV"
+               echo "::warning::Test läuft auf knosli.github.io wie Live (gleiche Origin). Für volle Trennung Repository-Variable TEST_DOMAIN setzen, siehe TESTUMGEBUNG.md."; fi
+
+      - name: Test-Kopie bauen (Prüfungen siehe deploy/build-test.sh)
+        run: bash deploy/build-test.sh
 
       - name: In knosli/auditplaner-test veröffentlichen
         run: |
@@ -74,4 +63,4 @@ jobs:
           if git diff --cached --quiet; then echo "Keine Änderungen."; exit 0; fi
           git commit -q -m "Test-Kopie aus auditplaner@${GITHUB_SHA::7}"
           git push origin HEAD:main
-          echo "::notice::Veröffentlicht: https://knosli.github.io$BASE (nach ca. 1 Minute)"
+          echo "::notice::Veröffentlicht: $URL (nach ca. 1 Minute)"

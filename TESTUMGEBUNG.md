@@ -16,12 +16,28 @@ Arbeitsweise: in VS Code auf einem Branch ändern → auf `test` hochladen → a
 Beim Hochladen auf `test` baut der Workflow `.github/workflows/deploy-test.yml` eine Test-Kopie und legt sie ins
 Repository **knosli/auditplaner-test** (GitHub Pages). Die Test-Kopie bekommt dabei automatisch:
 - die **Test-Datenbank** (Secrets `TEST_SUPABASE_URL`, `TEST_SUPABASE_KEY`); der Lauf bricht ab, falls die Live-Datenbank noch drinsteckt,
+- eine **feste Bindung** an diese Datenbank (`SB_LOCK=true`): gespeicherte oder im Dialog eingegebene andere Datenbanken werden ignoriert
+  bzw. abgelehnt. Der Bau (`deploy/build-test.sh`) bricht ab, wenn eine Live-Adresse, der Live-Schlüssel, ein geheimer Schlüssel oder eine
+  nicht eindeutig einsetzbare Konfiguration im Spiel ist,
 - den Titel **«TEST»** und ein rotes **TEST**-Schild unten links,
 - **eigenen Browser-Speicher** (`deploy/test-head.html`): Live und Test liegen beide auf `knosli.github.io` und würden sich sonst
   den Speicher teilen (gespeicherte Datenbank-Adresse, lokale Kopie der Daten). In der Test-Kopie beginnt jeder Schlüssel mit `aptest:`,
 - `robots.txt` (nicht in Suchmaschinen).
 
 Im Code der App ändert sich dafür nichts.
+
+## Eigene Adresse für den Test (empfohlen, noch nicht eingerichtet)
+
+Solange der Test unter `knosli.github.io/auditplaner-test/` läuft, teilt er sich mit Live dieselbe «Origin» (Adresse). Die Speicher-Trennung
+mit `aptest:` schützt im normalen Ablauf, ist aber keine harte Grenze. Volle Trennung gibt es mit einer eigenen Adresse, z.B. `test.deine-domain.ch`:
+
+1. Beim Anbieter der Domain (z.B. Infomaniak → Domain → DNS) einen Eintrag **CNAME** anlegen: Name `test`, Ziel `knosli.github.io.`
+2. GitHub → Repository `knosli/auditplaner` → Settings → Secrets and variables → Actions → Reiter **Variables** → New repository variable:
+   Name `TEST_DOMAIN`, Wert `test.deine-domain.ch`.
+3. Einmal auf `test` hochladen. Der Workflow legt die Datei `CNAME` ins Test-Repository; GitHub Pages übernimmt die Adresse.
+4. GitHub → `knosli/auditplaner-test` → Settings → Pages: warten, bis das Zertifikat bereit ist, dann **Enforce HTTPS** anhaken.
+
+Danach ist der Test unter `https://test.deine-domain.ch/` erreichbar (die alte Adresse leitet dorthin weiter).
 
 ## Einrichtung (erledigt am 4.12.2026)
 

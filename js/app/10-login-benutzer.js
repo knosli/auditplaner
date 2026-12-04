@@ -6,8 +6,7 @@ let _authUser=null;
 
 async function initAuth(){
   // Init Supabase client with auth
-  const url=localStorage.getItem('sb_url')||SB_DEFAULT_URL;
-  const key=localStorage.getItem('sb_key')||SB_DEFAULT_KEY;
+  const {url,key}=sbCfg();
   try{
     sbAuth=window.supabase.createClient(url,key);
     // Check existing session
@@ -133,8 +132,7 @@ async function doLogin(){
     while(!window.supabase&&tries<20){await new Promise(r=>setTimeout(r,200));tries++;}
     if(!window.supabase){throw new Error('Verbindung nicht möglich – bitte Seite neu laden');}
     if(!sbAuth){
-      const url=localStorage.getItem('sb_url')||SB_DEFAULT_URL;
-      const key=localStorage.getItem('sb_key')||SB_DEFAULT_KEY;
+      const {url,key}=sbCfg();
       sbAuth=window.supabase.createClient(url,key);
     }
     const {error}=await sbAuth.auth.signInWithPassword({email,password:pw});

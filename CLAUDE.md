@@ -11,8 +11,8 @@ Beratungen, Rapporten und Ferien der Auditoren. Sprache der Oberfläche: Deutsch
 - Vor jedem PR: App im Browser laden (Desktop- und Mobile-Breite) und in der Konsole
   prüfen, dass keine JavaScript-Fehler auftreten.
 - Bei jeder Änderung an der App die Versionsnummer erhöhen, und zwar überall in
-  `index.html`: im Header (`<span ... title="Version">v3.47</span>`) und in den Links
-  `css/style.css?v=3.47`, `js/merge.js?v=3.47` und allen `js/app/*.js?v=3.47`. Der `?v=`-Zusatz
+  `index.html`: im Header (`<span ... title="Version">v3.48</span>`) und in den Links
+  `css/style.css?v=3.48`, `js/merge.js?v=3.48` und allen `js/app/*.js?v=3.48`. Der `?v=`-Zusatz
   sorgt dafür, dass Browser nach einem Update keine alte Datei aus dem Cache verwenden.
 - Tests für die Zusammenführung: `node tests/merge.test.js` (muss grün sein).
 - Keine Browser-Dialoge (`confirm`, `prompt`, `alert`): `askConfirm()`, `askText()`,
@@ -25,7 +25,10 @@ Beratungen, Rapporten und Ferien der Auditoren. Sprache der Oberfläche: Deutsch
 - Zum Ausprobieren: Branch auf `test` zusammenführen und pushen. Der Workflow `.github/workflows/deploy-test.yml`
   legt dann eine Test-Kopie nach https://knosli.github.io/auditplaner-test/ (Repository `knosli/auditplaner-test`; eigene Test-Datenbank,
   Titel «TEST», eigener Browser-Speicher `deploy/test-head.html`, weil Live und Test dieselbe Adresse knosli.github.io teilen).
-  Die Live-Datenbank darf in der Test-Kopie nie vorkommen.
+  Die Live-Datenbank darf in der Test-Kopie nie vorkommen: Bau und Prüfungen in `deploy/build-test.sh` (Abbruch bei Live-URL/-Schlüssel,
+  secret-Schlüssel oder nicht eindeutig eingesetzter Konfiguration); die Kopie setzt `SB_LOCK=true` (`15-sync`): `sbCfg()`/`sbUrlAllowed()`
+  ignorieren gespeicherte `sb_url`/`sb_key` und lehnen andere Datenbanken in Anmeldung, Verbindungstest und Sync ab.
+  Eigene Adresse (eigene Origin, volle Trennung von Live): Repository-Variable `TEST_DOMAIN` (siehe `TESTUMGEBUNG.md`).
 - Erst nach erfolgreichem Test Pull Request nach `main` (= live). Nie ohne ausdrückliche Zustimmung des Nutzers mergen.
 - Einrichtung und Anleitung für Nicht-Fachleute: `TESTUMGEBUNG.md` (Infomaniak = optional, nicht eingerichtet: `DEPLOY_INFOMANIAK.md`). Der Nutzer ist kein Entwickler: Schritte einfach und genau erklären.
 - Der Einsatzlisten-Konverter liegt als eigenständige Datei in `tools/Einsatzlisten_Konverter.html` (keine Verbindung zum Planer, wird nicht ausgeliefert).
@@ -103,7 +106,9 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   das Handy heraus. `manifest.json`: `orientation: any` (Querformat erlaubt)
   Handy-Route (`computeMobRoute`): ohne Fixzeiten `solveRoute` (reine Fahrzeit, bis 12 Stopps exakt); mit Fixzeiten (`p.time`, `fixVisit`, Beratungen)
   `solveMobTimedRoute` (Verspätung → Fahrzeit → Ende; bis 8 freie Stopps alle Reihenfolgen, sonst Heuristik; kein exakter Zeitfenster-Solver).
-  Start: zuletzt ERLEDIGTER Stopp (Beleg `mobStopDone`, nie ein gelöschter) > frischer GPS (< 15 min, `_mobGPSTime`) > Startadresse; `mobRouteValid` prüft
+  Start: zuletzt ERLEDIGTER Stopp (Beleg `mobStopDone`, nie ein gelöschter) > frischer GPS (< 15 min, `_mobGPSTime`) > Startadresse;
+  läuft der GPS-Start ab, wird die Route neu ab Ersatzstart gerechnet (`gpsExpired` in `mobAutoRoute`, ohne Ersatz Meldung `warnNoStart`);
+  Znüni in `solveMobTimedRoute` wie in `tgSim` (`tg_znueni_through`, Kürzung bis `tg_audit_flex`); `mobRouteValid` prüft
   Stoppmenge, Kartenpunkte, Uhrzeiten, Dauer. Fahrzeit-Matrix `getDurationMatrix` → `{D,src,why}` (Luftlinie mit Grund; 429-Pause `_orsRetryAfter`, gleiche
   Anfragen zusammengefasst `_orsMatrixPending`, Matrix voll validiert). Google Maps: `mobOpenMaps` (Einzelziel, ab aktuellem Standort), `mobOpenTourMaps`
   (Mehrstopp in Etappen à `MAPS_STOPS_PER_LINK`, letzte Etappe mit Heimfahrt). Details: `TOURGUIDE_AENDERUNGEN.md`
@@ -133,7 +138,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Tagen vorgeschlagen, im Tag als fixe Uhrzeit (`_tgCalc.fixT`, `tgTm`); KW-Planung übernimmt den Wochentag;
   Baustellen-Znüni/-Mittag gelten auch für Baustellen-Audits MIT fixer Uhrzeit (`siteRules` in `tgSim`; Verschiebung zählt als «zu spät»);
   Termine (Rapporte, Beratungen) dürfen in der Pause liegen. Die eigene Mittagspause wird vor einem Fixtermin nur eingeschoben, wenn der Termin
-  pünktlich bleibt, sonst entfällt sie und `sim.lunchConflict` zeigt es an. Geplante Baustellen und Termine mit Ort (`ev.geo`) OHNE Kartenpunkt
+  pünktlich bleibt, sonst entfällt sie und `sim.lunchConflict` zeigt es an (auch bei Terminen ohne Fahrt bzw. mit Fahrt vor dem Pausenfenster). Geplante Baustellen und Termine mit Ort (`ev.geo`) OHNE Kartenpunkt
   blockieren die Berechnung mit Meldung (verwaiste Planungen: nur Hinweis, `_tg.orphans`). Kandidaten: höchstens 59 Matrix-Punkte (`ORS_MAX_PAIRS`),
   Rest sichtbar als `_tg.unprocessed`. Ausgleich zwischen Tagen: feste Grenzen `MAX_STEPS`/`MAX_EVALS` statt Uhr (gleiche Daten → gleiche Planung).
   Znüni der Baustellen `tg_znueni_start`+`tg_znueni_dur`: kein Audit-Beginn; laufendes darf durch (`tg_znueni_through`, bool);

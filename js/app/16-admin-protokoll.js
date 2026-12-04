@@ -179,6 +179,7 @@ async function testSupabase(){
   const key=document.getElementById('sb-key').value.trim();
   const res=document.getElementById('sb-test-result');
   res.style.display='block';res.style.background='#FEF3C7';res.textContent='Verbindung wird getestet...';
+  if(!sbUrlAllowed(url)){res.style.background='#FEE2E2';res.textContent='✗ In dieser Kopie ist nur die eingebaute Datenbank erlaubt';return;}
   try{
     const r=await fetch(url+'/rest/v1/audit_state?select=id&limit=1',
       {headers:{'apikey':key,'Authorization':'Bearer '+key}});
@@ -193,6 +194,7 @@ async function testSupabase(){
 }
 
 async function saveSupabaseConfig(){
+  if(!sbUrlAllowed(document.getElementById('sb-url').value)){showToast('⚠ In dieser Kopie ist nur die eingebaute Datenbank erlaubt',4000);return;}
   sbUrl=document.getElementById('sb-url').value.trim().replace(/\/$/,'');
   sbKey=document.getElementById('sb-key').value.trim();
   localStorage.setItem(SB_URL_KEY,sbUrl);

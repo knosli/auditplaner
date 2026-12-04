@@ -13,8 +13,17 @@ function getAllDepts(){
 }
 const SB_DEFAULT_URL='https://hepaappbedytamgdrzoo.supabase.co';
 const SB_DEFAULT_KEY='sb_publishable_IOlsz5OGeF8HUzF0yE1kpQ_x6lM_Jd9';
-let sbUrl=localStorage.getItem(SB_URL_KEY)||SB_DEFAULT_URL;
-let sbKey=localStorage.getItem(SB_KEY_KEY)||SB_DEFAULT_KEY;
+// Test-Kopie: der Upload (.github/workflows/deploy-test.yml) setzt SB_LOCK auf true. Dann gilt NUR das eingebaute
+// Projekt: gespeicherte (sb_url/sb_key) und im Dialog eingegebene Zugangsdaten werden ignoriert bzw. abgelehnt.
+// Gleiche Prüfung für Anmeldung, Verbindungstest und Sync: sbCfg() / sbUrlAllowed().
+const SB_LOCK=false;
+function sbCfg(){
+  if(SB_LOCK)return{url:SB_DEFAULT_URL,key:SB_DEFAULT_KEY};
+  return{url:localStorage.getItem(SB_URL_KEY)||SB_DEFAULT_URL,key:localStorage.getItem(SB_KEY_KEY)||SB_DEFAULT_KEY};
+}
+function sbUrlAllowed(u){return !SB_LOCK||String(u||'').trim().replace(/\/+$/,'')===SB_DEFAULT_URL;}
+let sbUrl=sbCfg().url;
+let sbKey=sbCfg().key;
 let sbConnected=false;
 let sbPollTimer=null;
 let sbLastStatus=0,sbLastErr='';
@@ -34,6 +43,7 @@ async function sbHeadersAuth(){
 
 async function sbFetch(path,opts={}){
   if(!sbUrl||!sbKey)return null;
+  if(!sbUrlAllowed(sbUrl)){sbLastStatus=0;sbLastErr='Datenbank in dieser Kopie nicht erlaubt';console.warn('Supabase: fremde Datenbank blockiert');return null;}
   try{
     const headers=await sbHeadersAuth();
     const r=await fetch(sbUrl+'/rest/v1/'+path,{...opts,headers:{...headers,...(opts.headers||{})}});
