@@ -17,3 +17,6 @@ Personal_Import_*.json
 *Einsatzliste*.pdf
 .env
 *.local
+nutzung-auswertung.json
+anliker_lokal_ungesichert_*.json
+REVIEW-*.md

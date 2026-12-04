@@ -163,7 +163,8 @@ function planTimeTag(p){return planTimeMin(p)==null?'':`<span style="font-weight
 // anderen, linkRef) -> alle werden zusammen fällig. Danach zählt pro Einheit das EIGENE Audit (ein Bericht pro Einheit,
 // jede Baustelle wird einzeln bestätigt). Planen im Detail-Panel plant alle mit, Tourguide = ein Rundgang.
 function linkMembers(e){if(!e||!e.linkGroup)return[];return data.filter(x=>x.id!==e.id&&x.linkGroup===e.linkGroup&&x.active!==false);}
-function linkRef(e){if(!e||!e.linkGroup)return null;let r=null;linkMembers(e).forEach(x=>{const d=x.lastAudit||x.resumeFrom;if(d&&(!r||d>r))r=d;});return r;}
+// Bezug zählt auch von inaktiven/pausierten Partnern (z.B. Tiefbau schon fertig): die Frist der übrigen läuft einfach weiter
+function linkRef(e){if(!e||!e.linkGroup)return null;let r=null;data.filter(x=>x.id!==e.id&&x.linkGroup===e.linkGroup).forEach(x=>{const d=x.lastAudit||x.resumeFrom;if(d&&(!r||d>r))r=d;});return r;}
 function linkSites(aId,bId){
   const a=data.find(x=>x.id===aId),b=data.find(x=>x.id===bId);if(!a||!b||a===b)return;
   const g=a.linkGroup||b.linkGroup||('L'+Date.now().toString(36));

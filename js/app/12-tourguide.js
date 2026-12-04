@@ -80,6 +80,9 @@ function tgCandidates(aud,kw,noPers,dayDates,noGeo,bfList,provIds=new Set()){
   const urgAt=(e,ds)=>bauferienAt(e,ds)||!fvDayOK(e,ds)?null:urgRaw(e,ds);   // in den Bauferien der Einheit / nicht am festen Besuchstag: nie
   return data.filter(e=>{
     if(!e.active||e.type==='werkhof')return false;            // Werkhöfe nur manuell planen
+    // Mindestabstand zum letzten Audit (fester Riegel, unabhängig von der Ampel): nie kurz nach einem Audit wieder vorschlagen
+    {const gap=Math.min(S('tg_min_gap'),+e.rhythm||28);
+     if(gap>0&&e.lastAudit&&days.every(ds=>ds&&Math.round((parseDate(ds)-parseDate(e.lastAudit))/86400000)<gap))return false;}
     // nur rot + orange – und zwar am Audit-Tag (was heute gelb ist, kann bis dann orange sein)
     if(!days.some(ds=>urgRaw(e,ds)!==null))return false;
     if(!days.some(ds=>fvDayOK(e,ds)))return false;          // fester Besuchstag nicht unter den gewählten Tagen
