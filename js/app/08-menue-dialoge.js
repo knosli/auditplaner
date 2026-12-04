@@ -50,7 +50,7 @@ function doKWPrint(){
   const ks=kwToDate(kw);
   const days=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag'];
   const audLabel=aud||'Alle Auditoren';
-  const title=`${kwLabel(kw,true)} – ${audLabel}`;
+  const title=`${kwLabel(kw,true)} – ${escH(audLabel)}`;
   document.getElementById('pv-ti').textContent=title;
   document.getElementById('pv-da').textContent=`${parseDate(ks).toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit',year:'numeric'})}`;
   const ts=document.getElementById('pv-ts');if(ts)ts.textContent=new Date().toLocaleString('de-CH',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -72,17 +72,17 @@ function doKWPrint(){
       ${dayAud.map(h=>`<div style="padding:6px 10px;border-bottom:1px solid #e5e7eb;background:#F0FDF4;display:flex;align-items:flex-start;gap:6px">
         <span style="color:#10B981;font-size:13px;flex-shrink:0;margin-top:1px">✓</span>
         <div>
-          <div style="font-size:14px;font-weight:600;color:#065F46">${h.eName}</div>
-          <div style="font-size:12px;color:#6B7280">${h.eAddr||''}</div>
-          <div style="font-size:10px;color:#10B981;font-weight:500">${h.auditor||''}</div>
+          <div style="font-size:14px;font-weight:600;color:#065F46">${escH(h.eName)}</div>
+          <div style="font-size:12px;color:#6B7280">${escH(h.eAddr||'')}</div>
+          <div style="font-size:10px;color:#10B981;font-weight:500">${escH(h.auditor||'')}</div>
         </div>
       </div>`).join('')}
       ${dayP.map(p=>{const e=data.find(x=>x.id===p.bsId);return`<div style="padding:6px 10px;border-bottom:1px solid #e5e7eb;display:flex;align-items:flex-start;gap:6px">
         <span style="color:#6366F1;font-size:13px;flex-shrink:0;margin-top:1px">●</span>
         <div>
           <div style="font-size:14px;font-weight:600">${e?(e.type==='werkhof'?'🏠 ':'')+e.name:'⚠ Baustelle gelöscht'}</div>
-          <div style="font-size:10px;color:#6B7280">${e?e.addr||'':''}</div>
-          <div style="font-size:10px;color:#6366F1;font-weight:500">${p.auditor||''}</div>
+          <div style="font-size:10px;color:#6B7280">${escH(e?e.addr||'':'')}</div>
+          <div style="font-size:10px;color:#6366F1;font-weight:500">${escH(p.auditor||'')}</div>
         </div>
       </div>`;}).join('')}
       ${!dayP.length&&!dayAud.length?'<div style="padding:16px 8px;font-size:11px;color:#D1D5DB;text-align:center;font-style:italic">— frei —</div>':''}
@@ -95,7 +95,7 @@ function doKWPrint(){
 }
 
 
-function openPrintSel(){if(!planned.size)return;let sel=nnSort(data.filter(e=>planned.has(e.id)));document.getElementById('pv-ti').textContent='Route / Ausgewählte Baustellen';document.getElementById('pv-da').textContent=new Date().toLocaleDateString('de-CH',{weekday:'long',year:'numeric',month:'long',day:'numeric'});document.getElementById('pv-hd').innerHTML='<tr><th>#</th><th>Baustelle</th><th>Adresse</th><th>Abteilung</th><th>Auditor</th><th>Notiz</th></tr>';document.getElementById('pv-bd').innerHTML=sel.map((e,i)=>`<tr><td style="color:var(--tx3)">${i+1}</td><td style="font-weight:600">${e.type==='werkhof'?'🏠 ':''}${e.name}</td><td>${e.addr||'—'}</td><td>${e.dept||'—'}</td><td>${e.auditor||'—'}</td><td style="color:var(--tx3);font-style:italic">${e.note||''}</td></tr>`).join('');document.getElementById('pv').style.display='block';}
+function openPrintSel(){if(!planned.size)return;let sel=nnSort(data.filter(e=>planned.has(e.id)));document.getElementById('pv-ti').textContent='Route / Ausgewählte Baustellen';document.getElementById('pv-da').textContent=new Date().toLocaleDateString('de-CH',{weekday:'long',year:'numeric',month:'long',day:'numeric'});document.getElementById('pv-hd').innerHTML='<tr><th>#</th><th>Baustelle</th><th>Adresse</th><th>Abteilung</th><th>Auditor</th><th>Notiz</th></tr>';document.getElementById('pv-bd').innerHTML=sel.map((e,i)=>`<tr><td style="color:var(--tx3)">${i+1}</td><td style="font-weight:600">${e.type==='werkhof'?'🏠 ':''}${escH(e.name)}</td><td>${escH(e.addr||'—')}</td><td>${escH(e.dept||'—')}</td><td>${escH(e.auditor||'—')}</td><td style="color:var(--tx3);font-style:italic">${escH(e.note||'')}</td></tr>`).join('');document.getElementById('pv').style.display='block';}
 function closePrint(){document.getElementById('pv').style.display='none';}
 // ═══ MODAL ═══
 function openAudAdmin(){

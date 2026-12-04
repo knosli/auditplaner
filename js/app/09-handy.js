@@ -628,7 +628,7 @@ function mobDayStopList(dayPlans,dayBeratPlans,dayPersonPlans){
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
     const pt=timeOf(p),ft=fvDayOK(e,p.date)?fvTime(e):null;   // einmaliger Termin geht dem festen Besuchstermin vor
     const time=pt!=null?pt:(ft!=null&&Number.isFinite(+ft)?+ft:null);
-    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e)||0)});
+    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e,dateToKW(p.date),isoYear(p.date))||0)});
   });
   dayBeratPlans.forEach(p=>{
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
@@ -654,6 +654,7 @@ function fmtDur(sec){const m=Math.round(sec/60);return m<60?m+' min':Math.floor(
 function mobRouteValid(stops){
   const r=_mobRoute;
   if(!r||r.date!==_mobDate||!stops.length||!r.keys||r.keys.length!==stops.length||!r.coords||!r.times||!r.durations)return false;
+  if(r.homeAddr!==(localStorage.getItem('audit_start')||''))return false;   // Startadresse geändert -> neu rechnen
   const have=new Set(r.keys);
   return stops.every(s=>{
     if(!have.has(s.key))return false;
@@ -919,7 +920,7 @@ async function computeMobRoute(opts){
     _mobRoute={date,keys:[...order.map(i=>stops[i-1].key),...noCoord.map(s=>s.key)],
       legs:[...legs,...noCoord.map(()=>null)],back,total:legs.reduce((a,b)=>a+b,0)+back,
       src,why:why||null,late,timed,exact,startKind,startName:opts.startName||null,fromGPS:startKind==='gps',fromLabel,
-      start:{lat:+startPt.lat,lng:+startPt.lng},home:home?{lat:+home.lat,lng:+home.lng}:null,
+      start:{lat:+startPt.lat,lng:+startPt.lng},home:home?{lat:+home.lat,lng:+home.lng}:null,homeAddr:localStorage.getItem('audit_start')||'',
       coords:Object.fromEntries(stops.map(s=>[s.key,{lat:+s.lat,lng:+s.lng,name:s.name}])),
       times:Object.fromEntries(all.map(s=>[s.key,s.time??null])),
       durations:Object.fromEntries(all.map(s=>[s.key,+s.dur||0]))};

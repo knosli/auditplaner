@@ -3,11 +3,15 @@
 // pro Tag inkl. bereits geplanter). Tag = 9 h inkl. Fahrzeit (Rundtour ab/bis Startadresse); bereits geplante
 // Baustellen, Rapporte, Personen-Audits und Beratungen werden berücksichtigt. Dringlichkeit: überfällig >
 // fällig > bald fällig > neu; bevorzugte Abteilungen zuerst, ausgeschlossene nie. Füllt nur auf.
-function tgAuditMin(e){
+// kw/yr (optional, echte KW + ISO-Jahr): Personal der geplanten Woche; fehlt sie (z.B. «vorläufig»), gilt der letzte Wert
+function tgAuditMin(e,kw,yr){
   if(e.zeitbedarf)return +e.zeitbedarf;
-  return tgMinForCount(tgPersCount(e));
+  return tgMinForCount(tgPersCount(e,kw,yr));
 }
-function tgPersCount(e){const n=e.lastPersonalKW!==undefined?e.lastPersonalCount:null;return n===null||n===undefined?null:+n;}
+function tgPersCount(e,kw,yr){
+  if(kw!=null){const r=persForKW(e,kw,yr);if(r&&r.count!=null)return +r.count;}
+  const n=e.lastPersonalKW!==undefined?e.lastPersonalCount:null;return n===null||n===undefined?null:+n;
+}
 function tgMinForCount(n){
   if(n===null||n===undefined)return S('tg_min_unknown');
   if(n<=3)return S('tg_min_1_3');if(n<=9)return S('tg_min_4_9');if(n<=19)return S('tg_min_10_19');return S('tg_min_20');
@@ -20,8 +24,8 @@ function tgLocKey(e){
   return(+e.lat).toFixed(4)+','+(+e.lng).toFixed(4);
 }
 // Personal-Klasse für die Priorität: 0 = 20+, 1 = 10-19, 2 = 4-9, 3 = 1-3, 4 = unbekannt (kein Import)
-function tgPersClass(e){
-  const n=e.lastPersonalKW!==undefined?e.lastPersonalCount:null;
+function tgPersClass(e,kw,yr){
+  const n=tgPersCount(e,kw,yr);
   if(n===null||n===undefined)return 4;
   if(n>=20)return 0;if(n>=10)return 1;if(n>=4)return 2;return 3;
 }
@@ -89,7 +93,7 @@ function tgCandidates(aud,kw,noPers,dayDates,noGeo,bfList,provIds=new Set()){
     if(ps!=='ok'){if(noPers&&(ps==='unknown'||ps==='stale')&&days.some(ds=>(urgAt(e,ds)??9)<=1))noPers.push({e,state:ps});return false;}
     return true;
   }).map(e=>{const inReg=tgInRegion(aud,e),isPref=deptParts(e.dept).some(d=>pref.has(d))||inReg;const urgDay=days.map(ds=>urgAt(e,ds));
-    return{e,isPref,inReg,urgDay,urg:Math.min(...urgDay.map(u=>u===null?9:u)),pers:tgPersClass(e),min:tgAuditMin(e)};})
+    return{e,isPref,inReg,urgDay,urg:Math.min(...urgDay.map(u=>u===null?9:u)),pers:tgPersClass(e,kwNum(kw),kwYear(kw)),min:tgAuditMin(e,kwNum(kw),kwYear(kw))};})
     // Priorität: 1) Ampel (rot vor orange)  2) Personal-Grösse (mehr Personal = höheres Risiko)  3) bevorzugte Abteilung  4) am längsten fällig
     .sort((a,b)=>a.urg-b.urg||a.pers-b.pers||(a.isPref?0:1)-(b.isPref?0:1)||dl(a.e)-dl(b.e));
 }
@@ -284,11 +288,12 @@ async function tgCompute(){
   const idxPool=pool.map((_,i)=>i+1+fixedAll.length);
   evPts.forEach((ev,i)=>{ev.node=1+fixedAll.length+pool.length+i;});
   events.flat().forEach(ev=>{if(ev.node===undefined)ev.node=null;});
-  const dur=new Map();fixedAll.forEach(e=>dur.set(idxFixed.get(e.id),tgAuditMin(e)));pool.forEach((x,i)=>dur.set(idxPool[i],x.min));
+  const pkw=kwNum(kw),pyr=kwYear(kw);   // Personal der geplanten Woche für Dauer und gemeinsamen Rundgang
+  const dur=new Map();fixedAll.forEach(e=>dur.set(idxFixed.get(e.id),tgAuditMin(e,pkw,pyr)));pool.forEach((x,i)=>dur.set(idxPool[i],x.min));
   // gleicher Ort: Schlüssel und Personen pro Knoten (für den gemeinsamen Rundgang in tgSim)
   const loc=new Map(),persN=new Map();
-  fixedAll.forEach(e=>{const j=idxFixed.get(e.id),k=tgLocKey(e);if(k){loc.set(j,k);persN.set(j,tgPersCount(e));}});
-  pool.forEach((x,i)=>{const k=tgLocKey(x.e);if(k){loc.set(idxPool[i],k);persN.set(idxPool[i],tgPersCount(x.e));}});
+  fixedAll.forEach(e=>{const j=idxFixed.get(e.id),k=tgLocKey(e);if(k){loc.set(j,k);persN.set(j,tgPersCount(e,pkw,pyr));}});
+  pool.forEach((x,i)=>{const k=tgLocKey(x.e);if(k){loc.set(idxPool[i],k);persN.set(idxPool[i],tgPersCount(x.e,pkw,pyr));}});
   const fixT=new Map();fixedAll.forEach(e=>{if(fvTime(e)!=null)fixT.set(idxFixed.get(e.id),fvTime(e));});
   // einmaliger Termin: Planung dieser Woche mit Uhrzeit (geht dem festen Besuchstermin vor)
   plans.filter(p=>p.auditor===aud&&dayDates.includes(p.date)&&planTimeMin(p)!=null&&idxFixed.has(p.bsId)).forEach(p=>fixT.set(idxFixed.get(p.bsId),planTimeMin(p)));pool.forEach((x,i)=>{if(fvTime(x.e)!=null)fixT.set(idxPool[i],fvTime(x.e));});
