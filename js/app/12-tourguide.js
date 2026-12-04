@@ -166,6 +166,12 @@ function tgSim(items){
             if(t+tr+LD<=tm+0.01){takeLunch(ii,W0);t+=LD;}else lunchSkipped=true;}
         }
       }
+      // Termin mit Uhrzeit (Rapport, Beratung), der über das Pausenfenster hinaus dauert – auch ohne Fahrt (gleicher Ort)
+      // oder mit kurzer Fahrt vor dem Fenster: Pause davor nur, wenn der Termin pünktlich bleibt; sonst entfällt sie (lunchConflict)
+      if(need()&&tm!=null&&it.t!=='bs'&&t<=W1&&Math.max(t+tr,tm)+du>W1){
+        const ls=Math.max(t,W0);
+        if(ls+LD+tr<=tm+0.01){wait+=ls-t;takeLunch(ii,ls);t=ls+LD;}else lunchSkipped=true;
+      }
       let arr=t+tr,st=arr;
       if(tm!=null){if(arr>tm){st=arr;}else{wait+=tm-arr;st=tm;}}
       // Baustellen-Pausen gelten für alle Baustellen-Audits – auch mit fester Uhrzeit. Termine mit Uhrzeit (Rapporte,

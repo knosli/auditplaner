@@ -51,22 +51,17 @@ jobs:
       - name: Auslieferungs-Ordner bauen (nur die App, ohne Tests/Werkzeuge)
         if: steps.cfg.outputs.ready == 'true'
         run: |
-          mkdir dist
-          cp -r index.html manifest.json sw.js css js vendor icon-192.png icon-512.png apple-touch-icon.png dist/
-          mkdir dist/supabase && cp supabase/setup.sql dist/supabase/
-          cp deploy/htaccess-infomaniak.txt dist/.htaccess
-          # Auf einer eigenen Subdomain liegt die App im Wurzelverzeichnis (GitHub Pages: /auditplaner/)
-          sed -i 's#"/auditplaner/"#"/"#g' dist/manifest.json
           if [ "$TARGET" = test ]; then
-            # Test-Kopie: eigene Datenbank, sichtbar als TEST gekennzeichnet, nicht für Suchmaschinen
-            SBF=$(grep -rl "^const SB_DEFAULT_URL=" dist/js); [ "$(echo "$SBF" | wc -w)" = 1 ] || { echo "::error::Datei mit SB_DEFAULT_URL nicht eindeutig gefunden"; exit 1; }
-            sed -i "s#^const SB_DEFAULT_URL=.*#const SB_DEFAULT_URL='$TEST_SB_URL';#; s#^const SB_DEFAULT_KEY=.*#const SB_DEFAULT_KEY='$TEST_SB_KEY';#" "$SBF"
-            grep -q "$TEST_SB_URL" "$SBF" || { echo "::error::Test-Datenbank konnte nicht eingesetzt werden"; exit 1; }
-            if grep -rq 'hepaappbedytamgdrzoo' dist; then echo "::error::Live-Datenbank steckt noch in der Test-Kopie – Abbruch"; exit 1; fi
-            sed -i 's#<title>Anliker Audit Planer</title>#<title>TEST – Anliker Audit Planer</title>#' dist/index.html
-            sed -i 's#"name": "Anliker Audit Planer"#"name": "TEST Audit Planer"#; s#"short_name": "Audit Planer"#"short_name": "TEST Planer"#' dist/manifest.json
-            printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
+            # Test-Kopie: gleiche Prüfungen wie deploy-test.yml (Test-Datenbank fest, Abbruch bei Live-Werten)
+            BASE=/ bash deploy/build-test.sh
+          else
+            mkdir dist
+            cp -r index.html manifest.json sw.js css js vendor icon-192.png icon-512.png apple-touch-icon.png dist/
+            mkdir dist/supabase && cp supabase/setup.sql dist/supabase/
+            # Auf einer eigenen Subdomain liegt die App im Wurzelverzeichnis (GitHub Pages: /auditplaner/)
+            sed -i 's#"/auditplaner/"#"/"#g' dist/manifest.json
           fi
+          cp deploy/htaccess-infomaniak.txt dist/.htaccess
           grep -n '"start_url"\|"scope"\|"name"' dist/manifest.json
           find dist -type f | wc -l
 

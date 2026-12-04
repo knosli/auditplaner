@@ -256,7 +256,7 @@ function askText(msg,def='',o={}){return uiDialog({msg,input:true,def,ok:'Speich
 async function askAdminPw(what){
   const email=_authUser&&_authUser.email;
   if(!email||!window.supabase){showToast('⚠ Passwort-Prüfung nicht möglich – bitte neu anmelden',4000);return false;}
-  const url=localStorage.getItem('sb_url')||SB_DEFAULT_URL,key=localStorage.getItem('sb_key')||SB_DEFAULT_KEY;
+  const {url,key}=sbCfg();
   for(let i=0;i<3;i++){
     const pw=await uiDialog({msg:`🔒 ${what}\n\nZur Sicherheit bitte dein Anmelde-Passwort eingeben (${email}):`+(i?`\n\n⚠ Passwort falsch (Versuch ${i+1} von 3)`:''),input:true,pw:true,ok:'Bestätigen',danger:true});
     if(pw===null)return false;

@@ -573,8 +573,10 @@ function mobAutoRoute(){
   const freshGPS=!!(_mobGPSPos&&_mobGPSTime&&Date.now()-_mobGPSTime<15*60000);
   if(!freshGPS)_mobGPSPos=null;                                // alter GPS-Standort -> Startadresse verwenden
   const old=_mobRoute&&_mobRoute.date===_mobDate?_mobRoute:null;
+  // Route ab GPS, der Standort ist aber inzwischen abgelaufen: Route gilt nicht mehr (neu ab Ersatzstart rechnen)
+  const gpsExpired=!!(old&&old.startKind==='gps'&&!freshGPS);
   // Route passt zu den offenen Stopps – ausser sie wurde ab Startadresse gerechnet und es gibt inzwischen einen frischen GPS-Standort
-  if(old&&mobRouteValid(all)&&!(old.startKind==='home'&&freshGPS))return;
+  if(old&&mobRouteValid(all)&&!(old.startKind==='home'&&freshGPS)&&!gpsExpired)return;
   const locSig=freshGPS?'GPS:'+Number(_mobGPSPos.lat).toFixed(3)+','+Number(_mobGPSPos.lng).toFixed(3):'HOME:'+(localStorage.getItem('audit_start')||'');
   const sig=_mobDate+'#'+all.map(s=>[s.key,s.lat,s.lng,s.time,s.dur].join(':')).sort().join('|')+'#'+(_mobFirstPin[_mobDate]||'')+'#'+locSig;
   if(_mobAutoTried===sig)return;                               // gleiche Lage schon versucht (z.B. keine Startadresse)
@@ -588,7 +590,8 @@ function mobAutoRoute(){
       start=old.coords[last];startName=(old.coords[last].name||'').replace(/^[^A-Za-zÀ-ÿ0-9]+/,'');startKind='stop';}
     else if(old.startKind==='stop'&&old.start){start=old.start;startName=old.startName||null;startKind='stop';}   // früherer erledigter Stopp bleibt der Start
   }
-  computeMobRoute({silent:true,start,startName,startKind});
+  // warnNoStart: fehlt nach abgelaufenem GPS jeder Ersatzstart, wird das gemeldet (statt still die alte Route zu behalten)
+  computeMobRoute({silent:true,warnNoStart:gpsExpired,start,startName,startKind});
 }
 let _mobGPSTime=0;
 // ═══ ROUTEN-OPTIMIERUNG NACH FAHRZEIT ═══
@@ -813,7 +816,7 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
   const rest=nodes.filter(n=>n!==firstNode);
   const time=n=>stops[n-1].time;
   const duration=n=>Math.max(0,+stops[n-1].dur||0);
-  const ZS=S('tg_znueni_start')*60,ZE=ZS+S('tg_znueni_dur');
+  const ZS=S('tg_znueni_start')*60,ZE=ZS+S('tg_znueni_dur'),ZT=S('tg_znueni_through')>0;
   const LS=S('tg_lunch_start')*60,BE=LS+S('tg_lunch_dur'),AF=S('tg_audit_flex');
   const d0=new Date(),localDay=d0.getFullYear()+'-'+String(d0.getMonth()+1).padStart(2,'0')+'-'+String(d0.getDate()).padStart(2,'0');
   const nowMinute=date===localDay?d0.getHours()*60+d0.getMinutes():-Infinity;
@@ -823,11 +826,15 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
     // Erster Audit-Beginn am konfigurierten Tagesbeginn (Abfahrt allenfalls früher); heute nie vor «jetzt»
     let t=Math.max(S('tg_day_start')*60-firstDrive,nowMinute),drive=0,late=0,cur=start;
     for(const n of seq){
-      const tr=D[cur][n]/60;drive+=tr;const stp=stops[n-1],tm=time(n),du=duration(n);
+      const tr=D[cur][n]/60;drive+=tr;const stp=stops[n-1],tm=time(n);let du=duration(n);
       let st=t+tr;
       if(tm!=null)st=Math.max(st,tm);
       if(stp.type==='P'){
-        if(S('tg_znueni_dur')>0&&st>=ZS&&st<ZE)st=ZE;
+        // Znüni wie im Tourguide (tgSim): nie darin beginnen; hineinlaufen nur, wenn erlaubt – sonst kürzen (bis AF) oder danach
+        if(S('tg_znueni_dur')>0){
+          if(st>=ZS&&st<ZE)st=ZE;
+          else if(!ZT&&st<ZS&&st+du>ZS){if(st+du-ZS<=AF+0.01)du=ZS-st;else st=ZE;}
+        }
         if(S('tg_lunch_dur')>0&&st<BE&&st+du>LS){
           // kleine Kürzung wie im Tourguide möglich; sonst erst nach der Baustellenpause
           if(st<LS&&st+du-LS<=AF){
@@ -891,7 +898,7 @@ async function computeMobRoute(opts){
     const startKind=opts.start?(opts.startKind||'stop'):gpsFresh?'gps':'home';
     const fromLabel=opts.start?('ab '+(opts.startName||'letztem Stopp')):gpsFresh?'ab Standort':'ab Startadresse';
     if(date!==_mobDate)return;
-    if(!startPt||!mobGeo(startPt)){_mobRoute=null;if(!opts.silent)showToast('Kein GPS und keine Startadresse – bitte Standort oder Startadresse setzen',4000);return;}
+    if(!startPt||!mobGeo(startPt)){_mobRoute=null;if(!opts.silent||opts.warnNoStart)showToast('Kein GPS und keine Startadresse – bitte Standort oder Startadresse setzen',4000);return;}
     // Punkte: [Start, Stopp1..n, (Heim)]
     const pts=[startPt,...stops,...(home?[home]:[])];
     const{D,src,why}=await getDurationMatrix(pts);
