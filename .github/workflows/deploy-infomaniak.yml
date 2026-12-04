@@ -5,9 +5,9 @@ name: Deploy nach Infomaniak
 #   Branch «test» -> TEST-Subdomain   (Secrets INFOMANIAK_TEST_PATH + eigene Test-Datenbank TEST_SUPABASE_URL/KEY)
 # Die Test-Kopie bekommt NUR beim Hochladen eine andere Datenbank-Verbindung; der App-Code im Repository bleibt gleich.
 # Fehlen Zugangsdaten, wird der Upload übersprungen und der Lauf bleibt grün. Anleitung: DEPLOY_INFOMANIAK.md.
+# NICHT EINGERICHTET (Stand 4.12.2026): läuft nur von Hand. Die Testumgebung läuft über deploy-test.yml (GitHub Pages).
+# Zum Einschalten unter «on:» wieder «push: branches: [main, test]» ergänzen.
 on:
-  push:
-    branches: [main, test]
   workflow_dispatch:
 
 permissions:

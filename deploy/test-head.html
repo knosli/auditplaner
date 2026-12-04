@@ -13,6 +13,9 @@
     var b=document.createElement('div');b.textContent='TEST';
     b.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99999;background:#DC2626;color:#fff;font:700 11px/1 sans-serif;padding:4px 7px;border-radius:4px;pointer-events:none;opacity:.85';
     document.body.appendChild(b);
+    // Anmeldeseite: deutlich TEST anzeigen (Chrome füllt sonst evtl. das Live-Passwort ein)
+    var h=[].slice.call(document.querySelectorAll('div')).filter(function(d){return d.children.length===0&&d.textContent==='Anliker Audit Planer';})[0];
+    if(h){h.textContent='TEST – Anliker Audit Planer';h.style.color='#FCA5A5';}
   });
 })();
 </script>
