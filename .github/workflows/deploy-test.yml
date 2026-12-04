@@ -43,8 +43,9 @@ jobs:
           # Adresse der Test-Seite statt /auditplaner/
           sed -i "s#\"/auditplaner/\"#\"$BASE\"#g" dist/manifest.json
           # Eigene Datenbank
-          sed -i "s#^const SB_DEFAULT_URL=.*#const SB_DEFAULT_URL='$TEST_SB_URL';#; s#^const SB_DEFAULT_KEY=.*#const SB_DEFAULT_KEY='$TEST_SB_KEY';#" dist/js/app.js
-          grep -q "$TEST_SB_URL" dist/js/app.js || { echo "::error::Test-Datenbank konnte nicht eingesetzt werden"; exit 1; }
+          SBF=$(grep -rl "^const SB_DEFAULT_URL=" dist/js); [ "$(echo "$SBF" | wc -w)" = 1 ] || { echo "::error::Datei mit SB_DEFAULT_URL nicht eindeutig gefunden"; exit 1; }
+          sed -i "s#^const SB_DEFAULT_URL=.*#const SB_DEFAULT_URL='$TEST_SB_URL';#; s#^const SB_DEFAULT_KEY=.*#const SB_DEFAULT_KEY='$TEST_SB_KEY';#" "$SBF"
+          grep -q "$TEST_SB_URL" "$SBF" || { echo "::error::Test-Datenbank konnte nicht eingesetzt werden"; exit 1; }
           if grep -rq 'hepaappbedytamgdrzoo' dist; then echo "::error::Live-Datenbank steckt noch in der Test-Kopie – Abbruch"; exit 1; fi
           # Eigener Browser-Speicher (Live und Test teilen sich sonst knosli.github.io) + TEST-Schild; muss vor allen anderen Scripts stehen
           sed -i '/<head>/r deploy/test-head.html' dist/index.html
