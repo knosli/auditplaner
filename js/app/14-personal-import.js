@@ -79,6 +79,9 @@ function pspMatchLevel(e,P){
 // Baustelle – auch nicht, wenn die Namen ähnlich klingen («WÜB … Luzern» passt sonst auf jede andere WÜB in Luzern).
 function pspConflict(e,P){
   const q=pspParts(e.psp);if(!P||!q)return false;
+  if((e.pspAliases||[]).includes(P.full))return false;
+  // Gleiche Hauptnummer, aber beide mit VERSCHIEDENEN Unternummern (z.B. .1 und .2): verschiedene Baustellen
+  if(q.base===P.base&&q.suf&&P.suf&&q.suf!==P.suf)return true;
   if((e.pspAliases||[]).some(a=>{const x=pspParts(a);return x&&x.base===P.base;}))return false;
   return q.base!==P.base;
 }
@@ -105,7 +108,7 @@ function piMatchBaustelle(psp,name,qDept){
   }
   if(name){
     const nn=piNormName(name);
-    const aliasHit=data.find(e=>e.active&&(e.nameAliases||[]).includes(nn));
+    const aliasHit=data.find(e=>e.active&&(e.nameAliases||[]).includes(nn)&&!pspConflict(e,P));
     if(aliasHit)return{entry:aliasHit,how:'alias-name'};
     const words=nn.split(' ').filter(w=>w.length>2);
     let best=null,bestScore=0;
@@ -981,13 +984,14 @@ function confirmPersonalImport(){
     // Personen pro Liste: Listen dieses Imports ersetzen, andere Listen derselben KW behalten -> Summe
     const old=(e.personalHistory||[]).find(h=>h.kw===targetKW&&h.year===yr);
     if(src){const o={};if(old&&old.src)Object.entries(old.src).forEach(([q,n])=>{if(!impQ.has(q))o[q]=n;});Object.assign(o,src);src=o;count=Object.values(src).reduce((a,b)=>a+b,0);}
-    e.lastPersonalCount=count;
-    e.lastPersonalKW=targetKW;
     // Personalverlauf: pro KW ein Wert (erneuter Import derselben KW überschreibt), max. 52 Wochen
     e.personalHistory=(e.personalHistory||[]).filter(h=>!(h.kw===targetKW&&h.year===yr));
     e.personalHistory.push(src?{kw:targetKW,year:yr,count,src}:{kw:targetKW,year:yr,count});
     e.personalHistory.sort((a,b)=>a.year-b.year||a.kw-b.kw);
     if(e.personalHistory.length>S('pi_history_weeks'))e.personalHistory=e.personalHistory.slice(-S('pi_history_weeks'));
+    // «letzter Wert» = neueste Woche im Verlauf (ein Nachimport einer älteren Woche ändert ihn nicht)
+    const last=e.personalHistory[e.personalHistory.length-1];
+    if(last){e.lastPersonalKW=last.kw;e.lastPersonalCount=last.count;}
   };
   [...buckets.pause,...buckets.review,...buckets.reactivate,...buckets.noop,...buckets.reactivateInactive,...buckets.inactiveInfo,...(buckets.excluded||[])].forEach(it=>{
     if(!it.match)return;

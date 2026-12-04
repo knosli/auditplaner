@@ -356,7 +356,7 @@ function selEntry(id){
   const clrBtn=document.getElementById('dp-last-clr');
   if(clrBtn)clrBtn.style.display='none';
   document.getElementById('dp-aud').textContent=e.auditor||'—';
-  if(e.lastAudit&&!e.paused){const nd=new Date(parseDate(e.lastAudit).getTime()+e.rhythm*86400000);const nds=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0')+'-'+String(nd.getDate()).padStart(2,'0');document.getElementById('dp-next').textContent=`${fd(nds)} (${dl(e)}T)`;}
+  if(e.lastAudit&&!e.paused){const nd=dueDate(e,e.lastAudit);const nds=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0')+'-'+String(nd.getDate()).padStart(2,'0');document.getElementById('dp-next').textContent=`${fd(nds)} (${dl(e)}T)`;}
   else if(e.paused){
     if(e.pauseUntil){const kw=dateToKW(e.pauseUntil);document.getElementById('dp-next').textContent='⏸ Pausiert bis KW '+kw;}
     else document.getElementById('dp-next').textContent='⏸ Pausiert (unbegrenzt)';
@@ -665,14 +665,14 @@ function autoResumeExpired(){
 // Nach dem Personal-Import: geplante Baustellen dieser KW ohne Personal (oder in Bauferien) melden
 async function checkPlansAfterImport(kwReal,yr){
   const mon=isoMonday(kwReal,yr),ks=ferISO(mon),ke=ferISO(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+7));
-  const bad=[];
+  const bad=[];let unknown=0;
   plans.filter(p=>p.date>=ks&&p.date<ke).forEach(p=>{
     const e=data.find(x=>x.id===p.bsId);if(!e||e.type==='werkhof')return;
     const h=persForKW(e,kwReal,yr),bf=bauferienAt(e,p.date);
     const why=bf?`Bauferien (${bf.dept})`:h&&h.count===0?'kein Personal laut Einsatzliste':e.paused?'pausiert ('+(e.pauseReason||'')+')':'';
-    if(why)bad.push({p,e,why});
+    if(why)bad.push({p,e,why});else if(!h&&!e.noAudit)unknown++;   // keine Angabe für diese KW (z.B. Liste nicht im Import)
   });
-  if(!bad.length){showToast(`✓ Planung KW ${kwReal}: alle geplanten Baustellen haben Personal`,3500);return;}
+  if(!bad.length){showToast(unknown?`Planung KW ${kwReal}: keine ohne Personal – für ${unknown} geplante Baustelle(n) fehlt noch eine Angabe`:`✓ Planung KW ${kwReal}: alle geplanten Baustellen haben Personal`,unknown?5000:3500);return;}
   const dn=['So','Mo','Di','Mi','Do','Fr','Sa'];
   const txt=bad.slice(0,12).map(b=>`• ${dn[parseDate(b.p.date).getDay()]} ${fd(b.p.date)} · ${b.e.name} (${b.p.auditor||'–'}): ${b.why}`).join('\n')+(bad.length>12?`\n… und ${bad.length-12} weitere`:'');
   const go=await askConfirm(`⚠ ${bad.length} geplante Baustelle(n) in KW ${kwReal} ohne Personal – bitte umplanen:\n\n${txt}`,{ok:'Im Kalender anzeigen',cancel:'Später'});

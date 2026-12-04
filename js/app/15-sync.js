@@ -1,5 +1,8 @@
 // ═══ SUPABASE LIVE-SYNC ═══
 const SB_URL_KEY='sb_url',SB_KEY_KEY='sb_key';
+// Merkt pro Gerät, ob es lokale Änderungen gibt, die der Server noch nicht bestätigt hat, und auf welchem Server-Stand
+// (updated_at) sie beruhen – damit ein Neustart (z.B. nach Arbeit ohne Netz) sie nicht mit dem Server-Stand überschreibt.
+const SB_SYNC_KEY='anliker_sb_sync';
 // Custom departments
 // Beim ersten Start die bisher fest hinterlegten Abteilungen übernehmen -> ab jetzt vollständig verwaltbar
 let customDepts=JSON.parse(localStorage.getItem('anliker_depts')||'null')||[...ALL_DEPTS];
@@ -163,8 +166,14 @@ function sbSanitizeState(){
   for(const f in SB_FIELDS){const v=SB_FIELDS[f].get(),c=mgSafe(v);if(!mgEq(v,c))SB_FIELDS[f].set(c);}
 }
 // Daten-Schlüssel im Browser (werden beim Abmelden gelöscht)
-const LOCAL_DATA_KEYS=[SK,'anliker_persons','anliker_berat_plan','anliker_pi_collectbox','anliker_temp_workers','anliker_aud_meta','auditorColors','anliker_depts','anliker_dept_meta','anliker_ors_key','anliker_audit_target'];
+const LOCAL_DATA_KEYS=[SB_SYNC_KEY,SK,'anliker_persons','anliker_berat_plan','anliker_pi_collectbox','anliker_temp_workers','anliker_aud_meta','auditorColors','anliker_depts','anliker_dept_meta','anliker_ors_key','anliker_audit_target'];
 // Gibt es eigene Änderungen, die noch nicht auf dem Server sind?
+function sbSyncInfo(){try{return JSON.parse(localStorage.getItem(SB_SYNC_KEY)||'null');}catch(e){return null;}}
+function sbSyncMark(pending){
+  try{const prev=sbSyncInfo()||{};
+    localStorage.setItem(SB_SYNC_KEY,JSON.stringify({at:sbBase?sbBaseUpdatedAt:(prev.at||null),url:sbUrl,user:(_authUser&&_authUser.email)||prev.user||'',pending:!!pending}));
+  }catch(e){}
+}
 function sbHasPending(){
   if(!sbBase)return false;
   const cur=sbCollect();
@@ -203,17 +212,18 @@ async function sbPush(){
   if(sbBusy){sbPushAgain=true;return;}
   sbBusy=true;clearTimeout(sbRetryT);
   sbSanitizeState();
-  const mine=sbCollect(),baseBefore=sbBase;
-  if(!sbHasPending()){sbBusy=false;setSyncState('saved');return;}
+  const baseBefore=sbBase;
+  if(!sbHasPending()){sbBusy=false;setSyncState('saved');sbSyncMark(false);return;}
   setSyncState('saving');
-  let ok=false;
+  let ok=false,written=null;
   try{
     for(let attempt=0;attempt<5&&!ok;attempt++){
-      const vals=sbCollect();
+      // Schnappschuss VOR dem Senden: Änderungen, die während der Anfrage dazukommen, bleiben «offen» (nicht als gespeichert verbucht)
+      const vals=mgClone(sbCollect());
       const res=await sbWrite(vals,sbBaseUpdatedAt);
       if(res===null)break;
       if(res!=='conflict'){
-        sbBase=mgClone(vals);sbBaseUpdatedAt=res.updated_at;ok=true;break;
+        sbBase=vals;sbBaseUpdatedAt=res.updated_at;written=vals;ok=true;break;
       }
       // Jemand anderes hat gespeichert → neuesten Stand holen und zusammenführen
       const rows=await sbFetch('audit_state?id=eq.1&select=*');
@@ -221,7 +231,7 @@ async function sbPush(){
       if(!rows.length){ // Zeile fehlt → neu anlegen
         const row=sbRowFrom(vals);row.id=1;row.updated_at=new Date().toISOString();
         const ins=await sbFetch('audit_state',{method:'POST',body:JSON.stringify(row),headers:{'Prefer':'return=representation'}});
-        if(Array.isArray(ins)&&ins.length){sbBase=mgClone(vals);sbBaseUpdatedAt=ins[0].updated_at;ok=true;}
+        if(Array.isArray(ins)&&ins.length){sbBase=vals;sbBaseUpdatedAt=ins[0].updated_at;written=vals;ok=true;}
         break;
       }
       sbMergeRemote(rows[0]);
@@ -229,7 +239,8 @@ async function sbPush(){
   }catch(ex){console.warn('sbPush:',ex);}
   if(ok){
     setSyncState('saved');
-    sbWriteLog(mgDescribe(baseBefore,mine));
+    sbSyncMark(sbHasPending());
+    sbWriteLog(mgDescribe(baseBefore,written));
   }else{
     setSyncState('error');
     sbRetryT=setTimeout(sbPush,15000);
@@ -246,14 +257,25 @@ function sbMergeRemote(row){
   const remote=sbParseRow(row);
   const first=!sbBase;
   const local=sbCollect();
-  // Erster Abgleich nach dem Login: Server-Stand gilt (wie bisher), lokale Kopie nur für fehlende Felder
-  const next=first?{...local,...remote}:mgMergeAll(sbBase,local,remote);
+  // Erster Abgleich nach Start/Login: Server-Stand gilt, lokale Kopie nur für fehlende Felder – AUSSER dieses Gerät hat noch
+  // unbestätigte Änderungen (sbSyncInfo) auf genau diesem Server-Stand: dann bleiben sie erhalten und werden gespeichert.
+  // Hat inzwischen jemand anderes gespeichert, gilt der Server-Stand; die lokale Kopie kann als Datei gesichert werden.
+  const info=first?sbSyncInfo():null,me=(_authUser&&_authUser.email)||'';
+  const mineHere=!!(info&&info.pending&&info.at&&info.url===sbUrl&&(!info.user||!me||info.user===me));
+  const resume=mineHere&&info.at===row.updated_at,lostCopy=mineHere&&!resume?mgClone(local):null;
+  const next=first?(resume?{...remote,...local}:{...local,...remote}):mgMergeAll(sbBase,local,remote);
   const changes=first?[]:mgDescribe(sbBase,remote);
   const selBefore=selId?JSON.stringify(data.find(e=>e.id===selId)||null):null;
   sbBase=mgClone(remote);sbBaseUpdatedAt=row.updated_at;
   sbApply(next);
   sbRefreshUI();
+  sbSyncMark(sbHasPending());
   if(changes.length)sbNotifyRemote(changes,row.updated_by,selBefore);
+  if(resume)showToast('☁ Nicht gespeicherte Änderungen von diesem Gerät werden jetzt gespeichert',4000);
+  if(lostCopy)setTimeout(async()=>{
+    if(await uiDialog({msg:'⚠ Auf diesem Gerät gab es Änderungen, die noch nicht gespeichert waren. Inzwischen hat jemand anderes gespeichert, darum gilt jetzt der Server-Stand.\n\nDeine lokale Kopie kannst du als Datei sichern und Einzelnes daraus nachtragen.',ok:'Lokale Kopie herunterladen',cancel:'Verwerfen'}))
+      dlJSON({...lostCopy,savedAt:new Date().toISOString(),type:'team',v:2},'anliker_lokal_ungesichert_'+today()+'.json');
+  },800);
 }
 
 async function sbPull(){

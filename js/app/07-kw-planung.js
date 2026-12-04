@@ -157,7 +157,7 @@ function kwRoute_day(ds){
   }
   openMaps(dP.map(p=>data.find(e=>e.id===p.bsId)).filter(e=>e&&e.addr));
 }
-function kwPrint_day(ds){const kw=dateToKW(ds);kwPrint(kw);}
+function kwPrint_day(ds){kwPrint(kwIdx(ds));}   // fortlaufende KW (auch über den Jahreswechsel)
 
 function renderCalSB(){
   document.getElementById('cal-pl').innerHTML=plans.length?plans.slice().reverse().map((p,ri)=>{const i=plans.length-1-ri;const e=data.find(x=>x.id===p.bsId);const c=aC(p.auditor);return`<div class="cpi"><button class="cpid2" onclick="delPlanIdx(${i})"><i class="ti ti-trash"></i></button><div class="cpin">${e?((e.type==='werkhof'?'🏠 ':'')+e.name):'⚠ Baustelle gelöscht'}</div><div class="cpim">${e?e.dept||'':''}</div><div class="cpit"><span class="cpia" style="background:${c}">${p.auditor.split(' ').pop()}</span><span class="cpid">KW ${dateToKW(p.date)} · ${fd(p.date)}</span></div></div>`;}).join(''):`<div style="padding:12px;font-size:11px;color:var(--tx3);text-align:center">Keine Planungen.</div>`;

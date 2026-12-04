@@ -11,8 +11,8 @@ Beratungen, Rapporten und Ferien der Auditoren. Sprache der Oberfläche: Deutsch
 - Vor jedem PR: App im Browser laden (Desktop- und Mobile-Breite) und in der Konsole
   prüfen, dass keine JavaScript-Fehler auftreten.
 - Bei jeder Änderung an der App die Versionsnummer erhöhen, und zwar überall in
-  `index.html`: im Header (`<span ... title="Version">v3.48</span>`) und in den Links
-  `css/style.css?v=3.48`, `js/merge.js?v=3.48` und allen `js/app/*.js?v=3.48`. Der `?v=`-Zusatz
+  `index.html`: im Header (`<span ... title="Version">v3.49</span>`) und in den Links
+  `css/style.css?v=3.49`, `js/merge.js?v=3.49` und allen `js/app/*.js?v=3.49`. Der `?v=`-Zusatz
   sorgt dafür, dass Browser nach einem Update keine alte Datei aus dem Cache verwenden.
 - Tests für die Zusammenführung: `node tests/merge.test.js` (muss grün sein).
 - Keine Browser-Dialoge (`confirm`, `prompt`, `alert`): `askConfirm()`, `askText()`,
@@ -77,6 +77,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Verknüpfte Baustellen `e.linkGroup` (Bearbeiten «Gemeinsam auditieren mit», `linkSites`/`unlinkSite`/`linkMembers`):
   noch nie auditierte rechnen ab dem letzten Audit der Gruppe (`linkRef` in `dl`/`status`), danach eigenes Audit (Bericht pro Einheit), Planen plant verknüpfte mit, `tgLocKey` = 'L:'+Gruppe (≤~300 m);
   neue Baustelle am selben Ort → Verknüpfen anbieten (`saveEntry`)
+  Fristen in ganzen Kalendertagen (`dl()` mit `dueDate(e,ref)`, nie Millisekunden × Tage).
   Fristen relativ zum Rhythmus: `dueSoonDays(e)`/`dueOverDays(e)` (`due_soon_pct`/`due_overdue_pct`, begrenzt durch
   `due_soon_days`/`due_overdue_min`/`due_overdue_days`) – nie feste 10 Tage annehmen
 - `01-basis` `save()` (verzögert) / `saveNow()` / `load()`
@@ -221,6 +222,10 @@ KW-Nummern auf 1–52 begrenzen oder mit `dateToKW()` vergleichen, ohne das Jahr
   werden sie gelöscht; nach dem Login gilt immer der Server-Stand.
 - Team-Sync: Supabase-Tabelle `audit_state`, **eine einzige Zeile `id=1`**, jede
   Datenliste als JSON-Text in einer eigenen Spalte (Liste der Felder: `SB_FIELDS`).
+- Unbestätigte lokale Änderungen: `anliker_sb_sync` = {at (Server-Stand), url, user, pending} (`sbSyncMark` in `save()`/`saveNow()`,
+  nach erfolgreichem Speichern/Abgleich). Beim ersten Abgleich nach einem Neustart bleiben sie erhalten, wenn der Server noch auf
+  demselben Stand ist; sonst gilt der Server-Stand und die lokale Kopie kann als Datei gesichert werden (`sbMergeRemote`).
+  `sbPush` sendet einen Schnappschuss (`mgClone`) – was während der Anfrage dazukommt, bleibt offen.
 - Speichern mit Konflikterkennung: Geschrieben wird nur, wenn `updated_at` noch dem
   zuletzt gelesenen Stand (`sbBase`) entspricht. Sonst wird der Server-Stand geholt, mit
   den eigenen Änderungen zusammengeführt (`js/merge.js`, 3-Wege-Merge nach `id`) und
