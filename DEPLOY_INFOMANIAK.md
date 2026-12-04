@@ -1,5 +1,8 @@
 # Infomaniak: Test- und Live-Umgebung (Schritt für Schritt)
 
+> **Stand 4.12.2026: nicht eingerichtet, optional.** Das Gratis-Hosting (Starter, 1 Website, 10 MB) reicht dafür nicht.
+> Die Testumgebung läuft stattdessen auf GitHub Pages: siehe `TESTUMGEBUNG.md`. Teil A (Test-Datenbank) ist erledigt und wird dort weiterverwendet.
+
 **Sicherheitsregel:** Die laufende App (GitHub Pages, `main`) wird durch nichts hier verändert, solange du den Pull Request
 nicht mergst. Alles unten läuft zuerst über die **Testumgebung** mit einer **eigenen Test-Datenbank**. Echte Daten werden nie berührt.
 

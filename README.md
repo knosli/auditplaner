@@ -69,11 +69,13 @@ Die App ist fest mit dem produktiven Supabase-Projekt verbunden (`SB_DEFAULT_URL
 | `vendor/` | feste Kopien der Bibliotheken (nicht ändern) |
 | `tests/` | `merge.test.js` und optionale Browser-Tests (`tests/tourguide/`) |
 | `tools/dev-server.js`, `start-lokal.bat` | lokaler Webserver |
-| `.github/workflows/`, `deploy/`, `DEPLOY_INFOMANIAK.md` | Auslieferung auf Infomaniak |
+| `.github/workflows/`, `deploy/`, `TESTUMGEBUNG.md`, `DEPLOY_INFOMANIAK.md` | Test-Kopie (GitHub Pages) und optionale Auslieferung auf Infomaniak |
 | `TOURGUIDE_AENDERUNGEN.md` | Änderungsbericht zu Tourguide und Handy-Navigation |
 
 Der **Einsatzlisten-Konverter** gehört nach `tools/Einsatzlisten_Konverter.html` (eigenständige HTML-Datei, läuft im Browser, keine Verbindung zum Planer, wird nicht mit der App ausgeliefert).
 
-## Auslieferung (Infomaniak)
+## Auslieferung
 
-Siehe `DEPLOY_INFOMANIAK.md`: Branch `test` → Testadresse (eigene Test-Datenbank), Branch `main` → Live-Subdomain; ein GitHub-Workflow lädt die App per SFTP hoch. GitHub Pages läuft parallel weiter.
+Live: `main` → https://knosli.github.io/auditplaner/ (GitHub Pages). Test: `test` → https://knosli.github.io/auditplaner-test/ mit eigener Test-Datenbank, siehe `TESTUMGEBUNG.md`.
+
+Optional, nicht eingerichtet: `DEPLOY_INFOMANIAK.md`: Branch `test` → Testadresse (eigene Test-Datenbank), Branch `main` → Live-Subdomain; ein GitHub-Workflow lädt die App per SFTP hoch. GitHub Pages läuft parallel weiter.

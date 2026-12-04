@@ -1,0 +1,18 @@
+<script>
+// NUR TEST-KOPIE (wird beim Hochladen auf knosli.github.io/auditplaner-test eingefügt, siehe deploy-test.yml).
+// Live und Test liegen auf derselben Adresse knosli.github.io und teilen sich darum den Browser-Speicher.
+// Damit die Test-App nie gespeicherte Live-Werte liest (z.B. sb_url = Live-Datenbank, anliker_v4 = Live-Daten)
+// und die Live-App nie Test-Werte, bekommt hier jeder Schlüssel den Vorsatz «aptest:».
+(function(){
+  var P='aptest:',S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;
+  S.getItem=function(k){return g.call(this,P+k);};
+  S.setItem=function(k,v){return s.call(this,P+k,v);};
+  S.removeItem=function(k){return r.call(this,P+k);};
+  S.clear=function(){for(var i=this.length-1;i>=0;i--){var k=Storage.prototype.key.call(this,i);if(k&&k.indexOf(P)===0)r.call(this,k);}};
+  document.addEventListener('DOMContentLoaded',function(){
+    var b=document.createElement('div');b.textContent='TEST';
+    b.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99999;background:#DC2626;color:#fff;font:700 11px/1 sans-serif;padding:4px 7px;border-radius:4px;pointer-events:none;opacity:.85';
+    document.body.appendChild(b);
+  });
+})();
+</script>
