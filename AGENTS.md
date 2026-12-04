@@ -3,13 +3,13 @@
 Ausführliche Funktionslandkarte: `CLAUDE.md`. Einrichtung und Ablauf: `README.md`. Diese Datei fasst die verbindlichen Regeln zusammen.
 
 ## Projekt
-Web-App (PWA) für Baustellen-Audits. Reines HTML/CSS/JavaScript, **kein Build, kein npm, keine Frameworks**. `js/app.js` ist ein klassisches Script
+Web-App (PWA) für Baustellen-Audits. Reines HTML/CSS/JavaScript, **kein Build, kein npm, keine Frameworks**. `js/app/01-…18-*.js` (bis v3.46 eine einzige Datei `js/app.js`) sind klassische Scripts
 (kein Modul), alle Funktionen sind global, das HTML ruft sie über `onclick="…"` auf. Oberfläche: **Deutsch (Schweiz)** (Rappen, «ss» statt «ß»).
 Daten: Browser-localStorage + Supabase (eine Zeile `audit_state`, 3-Wege-Merge in `js/merge.js`).
 
 ## Regeln (verbindlich)
 - **`main` ist live.** Nie direkt auf `main` arbeiten; Branch + Pull Request.
-- **Version erhöhen** bei jeder App-Änderung, überall in `index.html`: Header (`title="Version"`) und `?v=` an `css/style.css`, `js/merge.js`, `js/app.js`.
+- **Version erhöhen** bei jeder App-Änderung, überall in `index.html`: Header (`title="Version"`) und `?v=` an `css/style.css`, `js/merge.js` und allen `js/app/*.js`.
 - **Datenformat nicht brechen:** bestehende Daten in localStorage/Supabase müssen weiter laden; Felder nicht umbenennen oder entfernen. Neue Felder in `SB_FIELDS` (`opt:1`) und in `supabase/setup.sql` (`add column if not exists`).
 - **Keine Browser-Dialoge** (`alert`/`confirm`/`prompt`): `askConfirm()`, `askText()`, `uiDialog()`; beim Löschen einzelner Einträge `undoPoint()`.
 - **HTML-Ausgabe schützen:** dynamische Texte mit `escH()`; Texte aus Datenbank/Dateien/Login/Adress-Suche durch `mgSafe()` (js/merge.js).
@@ -17,11 +17,11 @@ Daten: Browser-localStorage + Supabase (eine Zeile `audit_state`, 3-Wege-Merge i
 - **Zeit-/Datumsrechnung** mit Kalendertagen (`setDate`), nicht mit `86400000` ms (Sommer-/Winterzeit).
 - `vendor/` nicht ändern (feste Kopien). Keine CDN-Bibliotheken ergänzen (nur Tabler Icons/Inter-Schrift kommen von aussen).
 - Keine echten Daten (Personal, Kunden, Backups, Einsatzlisten, Schlüssel) ins Repository oder in Logs/Tests.
-- Änderungen klein halten; **keine Formatierungs- oder Umbenennungsrunden** über ganze Dateien (`js/app.js` hat sehr lange Zeilen; Diffs müssen lesbar bleiben).
+- Änderungen klein halten; **keine Formatierungs- oder Umbenennungsrunden** über ganze Dateien (die App-Dateien haben sehr lange Zeilen; Diffs müssen lesbar bleiben).
 - Die App muss auf Desktop **und** auf dem Handy (Mobile-Ansicht) funktionieren.
 
 ## Prüfen
-- `node tests/merge.test.js` muss grün sein; `node --check js/app.js`.
+- `node tests/merge.test.js` muss grün sein; `node tools/check-syntax.js`. Code auf oberster Ebene (läuft beim Laden) darf nur Funktionen/Variablen aus derselben oder einer früheren Datei in `js/app/` benutzen (Reihenfolge in `index.html`).
 - Lokal starten: `node tools/dev-server.js` → http://localhost:8080/ ; Konsole darf keine JavaScript-Fehler zeigen (Desktop- und Handy-Breite).
 - Bei Tourguide/Handy-Route: Browser-Tests `tests/tourguide/*.test.js` (Playwright, optional).
 - Die lokale App ist mit der **echten Datenbank** verbunden: beim Testen nichts Wichtiges schreiben.

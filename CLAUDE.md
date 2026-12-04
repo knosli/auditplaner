@@ -11,8 +11,8 @@ Beratungen, Rapporten und Ferien der Auditoren. Sprache der Oberfläche: Deutsch
 - Vor jedem PR: App im Browser laden (Desktop- und Mobile-Breite) und in der Konsole
   prüfen, dass keine JavaScript-Fehler auftreten.
 - Bei jeder Änderung an der App die Versionsnummer erhöhen, und zwar überall in
-  `index.html`: im Header (`<span ... title="Version">v3.46</span>`) und in den Links
-  `css/style.css?v=3.46`, `js/merge.js?v=3.46` und `js/app.js?v=3.46`. Der `?v=`-Zusatz
+  `index.html`: im Header (`<span ... title="Version">v3.47</span>`) und in den Links
+  `css/style.css?v=3.47`, `js/merge.js?v=3.47` und allen `js/app/*.js?v=3.47`. Der `?v=`-Zusatz
   sorgt dafür, dass Browser nach einem Update keine alte Datei aus dem Cache verwenden.
 - Tests für die Zusammenführung: `node tests/merge.test.js` (muss grün sein).
 - Keine Browser-Dialoge (`confirm`, `prompt`, `alert`): `askConfirm()`, `askText()`,
@@ -37,7 +37,8 @@ Beratungen, Rapporten und Ferien der Auditoren. Sprache der Oberfläche: Deutsch
 | `index.html` | HTML-Gerüst: Header, Tabs, Ansichten, Modals (~1'500 Zeilen) |
 | `css/style.css` | Alle Styles inkl. Dark Mode (~300 Zeilen) |
 | `js/merge.js` | Zusammenführen gleichzeitiger Änderungen (reine Funktionen, getestet) |
-| `js/app.js` | Die ganze übrige Logik (~6'900 Zeilen) |
+| `js/app/01-…18-*.js` | Die ganze übrige Logik (~8'300 Zeilen), nach Themen auf 18 Dateien verteilt (siehe unten) |
+| `tools/check-syntax.js` | Syntax aller Scripts prüfen: `node tools/check-syntax.js` |
 | `supabase/setup.sql` | Einmalige Datenbank-Einrichtung (Admins, Verlauf, Protokoll); wird in der App unter Admin → Anleitung & SQL angezeigt |
 | `tests/merge.test.js` | Tests für `js/merge.js` |
 | `vendor/` | Bibliotheken (Leaflet, MarkerCluster, Supabase JS, SheetJS) als feste Kopien, siehe `vendor/README.md` |
@@ -54,26 +55,30 @@ nur Tabler Icons und die Schrift Inter kommen noch von aussen (nur CSS/Schriften
 - `<head>`: Mobile-Erkennung und Service-Worker-Registrierung (kleine Inline-Scripts,
   müssen früh laufen), CDN-Styles, dann `css/style.css`
 - `<body>`: HTML-Markup, dann Bibliotheken aus `vendor/`, dann `js/merge.js` und
-  `js/app.js`, danach weiteres HTML
+  die Dateien `js/app/01-…18-*.js` (in dieser Reihenfolge), danach weiteres HTML
   (u.a. Anleitungs-Modal)
 
-`js/app.js` ist ein normales (klassisches) Script, kein Modul. Alle Funktionen sind
-global; das HTML ruft sie direkt über `onclick="..."` auf.
+Die Dateien in `js/app/` sind normale (klassische) Scripts, keine Module. Bis v3.46 waren sie eine einzige Datei `js/app.js`;
+v3.47 hat sie ohne Code-Änderung aufgeteilt (aneinandergehängt ergeben sie Byte für Byte die alte Datei). Alle Funktionen und
+`let`/`const` oben in den Dateien sind global und in allen Dateien sichtbar; das HTML ruft sie direkt über `onclick="..."` auf.
+**Reihenfolge beachten:** Code, der schon beim Laden läuft (oberste Ebene, nicht in einer Funktion, z.B. `const X=f()`), darf nur
+Funktionen/Variablen aus derselben oder einer FRÜHEREN Datei benutzen. Innerhalb von Funktionen ist alles erlaubt.
+Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-Eintrag in `index.html` (mit `?v=`).
 
-### Wichtige Bereiche in `js/app.js` (ungefähre Zeilen)
+### Wichtige Bereiche (Datei in `js/app/`)
 
-- ~1 Konstanten: Abteilungen (`DEPT_MAP`, `ALL_DEPTS`, `DC`), Auditor-Kürzel,
+- `01-basis` Konstanten: Abteilungen (`DEPT_MAP`, `ALL_DEPTS`, `DC`), Auditor-Kürzel,
   PLZ-Koordinaten (`PLZ`, `CFB`) für die Geokodierung
-- ~97 `status(e)`: berechnet den Status einer Baustelle
+- `01-basis` `status(e)`: berechnet den Status einer Baustelle
   (inactive, paused, planned, beratung, new, overdue, due, soon, ok); Werkhöfe sind nie `new`
   Verknüpfte Baustellen `e.linkGroup` (Bearbeiten «Gemeinsam auditieren mit», `linkSites`/`unlinkSite`/`linkMembers`):
   noch nie auditierte rechnen ab dem letzten Audit der Gruppe (`linkRef` in `dl`/`status`), danach eigenes Audit (Bericht pro Einheit), Planen plant verknüpfte mit, `tgLocKey` = 'L:'+Gruppe (≤~300 m);
   neue Baustelle am selben Ort → Verknüpfen anbieten (`saveEntry`)
   Fristen relativ zum Rhythmus: `dueSoonDays(e)`/`dueOverDays(e)` (`due_soon_pct`/`due_overdue_pct`, begrenzt durch
   `due_soon_days`/`due_overdue_min`/`due_overdue_days`) – nie feste 10 Tage annehmen
-- ~142 `save()` (verzögert) / `saveNow()` / `load()`
-- ~147 Dialoge (`uiDialog`, `askConfirm`, `askText`) und Rückgängig (`undoPoint`)
-- ~202 Karte (Leaflet): `initMap`, `renderMarkers`, `renderList`, `selEntry` (Detail-Panel)
+- `01-basis` `save()` (verzögert) / `saveNow()` / `load()`
+- `01-basis` Dialoge (`uiDialog`, `askConfirm`, `askText`) und Rückgängig (`undoPoint`)
+- `02-karte` Karte (Leaflet): `initMap`, `renderMarkers`, `renderList`, `selEntry` (Detail-Panel)
   Liste links: Tag «👷 N · KW x» = letzter Personal-Eintrag (`listPersTag`/`listPersLast`); «Personal da» + «▶ Aktivieren» nur mit
   Personal in der AKTUELLEN KW (`listPersCur`/`persForKW`), sonst letzter Wert grau «(alt)»; Import hält 0 auch für pausierte geprüfter Abteilungen fest
   (`quickResume` → `resumeSite`, mit Rückgängig); Filter «Pausiert» sortiert mit Personal zuerst
@@ -85,13 +90,13 @@ global; das HTML ruft sie direkt über `onclick="..."` auf.
   `updatePAPanelBadge`) des Tages; Admin wählt Auditor oder «alle» (`#dayplan-aud`, `dayPlanWho`/`dayPlanFillAud`;
   bei «alle» Marker in Auditor-Farbe mit Kürzel `dayPlanIcon`). Entfernt: Rechtsklick-Schnellaudit, Personen-Audit-Knopf auf der
   Karte, altes Beratungs-Fenster, Rapport-Outlook-Export (Outlook nur noch in der KW-Planung)
-- ~771 `setView`: Tabs Karte / KW-Planung / Auditoren / Übersicht / Personen-Audits
-- ~1102 Ferien und Wunschferien (Gantt). Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
+- `02-karte` `setView`: Tabs Karte / KW-Planung / Auditoren / Übersicht / Personen-Audits
+- `04-auditoren-ferien` Ferien und Wunschferien (Gantt). Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
   Wünsche: eigene oder Admin. Bearbeiten über `uiForm()` (Formular-Dialog) oder Klick auf den Balken
-- ~1280 Personen-Audits und Personenregister
-- ~1794 Rapporte (inkl. ICS-Export)
-- ~2309 KW-Planung / Kalender (`renderKW`, Wochenansicht)
-- ~3489 Mobile-Ansicht (`toggleMobileView`, `renderMobPlan`, Routen via OpenRouteService)
+- `05-personen-audits` Personen-Audits und Personenregister
+- `06-rapporte` Rapporte (inkl. ICS-Export)
+- `07-kw-planung` KW-Planung / Kalender (`renderKW`, Wochenansicht)
+- `09-handy` Mobile-Ansicht (`toggleMobileView`, `renderMobPlan`, Routen via OpenRouteService)
   Handy startet in der Mobile-Ansicht (Inline-Script `#mob-hide` + CSS `body:not(.full-view)`); «✕ Normal»
   setzt `body.full-view` + `sessionStorage.ap_full` (gilt für die Sitzung), zurück über «📱 Handy» (`#mob-back`)
   Unter 1024 px darf nichts breiter als der Bildschirm sein (Tabs/Statistik scrollen seitlich), sonst zoomt
@@ -104,9 +109,9 @@ global; das HTML ruft sie direkt über `onclick="..."` auf.
   (Mehrstopp in Etappen à `MAPS_STOPS_PER_LINK`, letzte Etappe mit Heimfahrt). Details: `TOURGUIDE_AENDERUNGEN.md`
   Volle Ansicht < 768 px: KW-Wochenansicht Tage untereinander, Detail-Panel `#dp` fixed über der Liste (CSS am Anfang von style.css);
   Admin-Menü `toggleMore` prüft `getComputedStyle` (erster Klick öffnet) und scrollt bei wenig Höhe
-- ~4247 Login/Auth (Supabase Auth), Präsenz-Anzeige
-- ~4642 Einstellungen & Regeln (`S(k)` liest eine Einstellung; Regeltexte `rulesHTML()`, Druck `printRules()`)
-- ~4801 Tourguide / Tagesablauf-Simulation (`tg*`). Auswahl in `tgCompute`: nur rot/orange,
+- `10-login-benutzer` Login/Auth (Supabase Auth), Präsenz-Anzeige
+- `11-einstellungen` Einstellungen & Regeln (`S(k)` liest eine Einstellung; Regeltexte `rulesHTML()`, Druck `printRules()`)
+- `12-tourguide` Tourguide / Tagesablauf-Simulation (`tg*`). Auswahl in `tgCompute`: nur rot/orange,
   «Ort ausschöpfen» (`harvest`, Umkreis `tg_harvest_min`), neue Gegend nur wenn sie ganz
   Platz hat (`mayOpen`), Gleichstand ±`tg_tie_min` → Grösse/★/Fälligkeit
   Ampel gilt am Audit-Tag (`status(e,now)`, `x.urgDay[d]`), keine 2. Fahrt in dieselbe Gegend pro
@@ -141,7 +146,7 @@ global; das HTML ruft sie direkt über `onclick="..."` auf.
   Admin → Abteilungen verwalten → 🏖) sperren Tourguide-Tage und markieren Planungen. Nie Werkhöfe,
   ohne Kartenpunkt → Liste `noGeo`, kein Audit-Beginn nach `tg_last_start`, «📞 wenig Personal»
   bis `pi_review_max`. «Pausiert bis» endet automatisch (`autoResumeExpired`, `pauseOverAt`)
-- ~5393 Personal-Import (JSON), Sammelbox, temporäre Mitarbeitende
+- `13-personal` (manuell, Verlauf, Bauferien) und `14-personal-import` Personal-Import (JSON), Sammelbox, temporäre Mitarbeitende
   Kundendienst-Liste `deptMeta._piIgnore` (PSP exakt, `pspall` = PSP inkl. aller Unternummern, oder
   Stichwort, optional pro Einheit;
   `piIgnoreMatch`, Admin → Kundendienst-Liste): greift nur bei Einträgen OHNE passende Baustelle →
@@ -186,11 +191,12 @@ global; das HTML ruft sie direkt über `onclick="..."` auf.
 - Nutzung & Arbeitsablauf (anonym, Admin → «Nutzung & Arbeitsablauf», `openUsage`): Klick-Zähler über `onclick`/`onchange`
   (`usageKeyOf`, Schlüssel = Funktionsname[:erstes Text-Argument]) + Arbeitsschritte `usageWF('plan:panel'|…, label, planDatum)`
   mit Wochentag/Stunde/Vorlauf; pro Gerät (`ap_usage_dev`) in `deptMeta._usage.dev`, gespeichert alle 5 min (`usageFlush`)
-- ~5969 Supabase-Verbindung (`sbFetch`, `sbInit`)
-- ~6026 Sync (`SB_FIELDS`, `sbPush`, `sbPull`, `sbMergeRemote`, Speicher-Status)
-- ~6265 Admin: Anleitung & SQL, Änderungsprotokoll, Verlauf & Wiederherstellen
-- ~6513 Excel-Export, ~6591 Übersichtstabelle, ~6724 ICS-Export
-- ~6876 `renderAll()`, ~6889 Initialisierung (`DOMContentLoaded`)
+- `15-sync` Supabase-Verbindung (`sbFetch`, `sbInit`)
+- `15-sync` Sync (`SB_FIELDS`, `sbPush`, `sbPull`, `sbMergeRemote`, Speicher-Status)
+- `16-admin-protokoll` Admin: Anleitung & SQL, Änderungsprotokoll, Verlauf & Wiederherstellen
+- `17-export-hilfen` Excel-Export, Übersichtstabelle, ICS-Export, Adress-Suche (swisstopo), Formular-Hilfen
+- `18-nutzung-start` Nutzung & Arbeitsablauf, `renderAll()`, Initialisierung (`DOMContentLoaded`)
+- Weitere: `03-planen` (Planen-Modus, Mehrfachplanung, Auswahllisten), `08-menue-dialoge` (Admin-Menü, Druck, Bearbeiten-Fenster `saveEntry`, Anleitung)
 
 ## Kalenderwochen
 

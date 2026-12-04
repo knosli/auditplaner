@@ -17,9 +17,9 @@
       "problemMatcher": []
     },
     {
-      "label": "Syntax prüfen (js/app.js, js/merge.js)",
+      "label": "Syntax prüfen (js/merge.js, js/app/*.js)",
       "type": "shell",
-      "command": "node --check js/app.js && node --check js/merge.js && echo Syntax OK",
+      "command": "node tools/check-syntax.js",
       "problemMatcher": []
     }
   ]

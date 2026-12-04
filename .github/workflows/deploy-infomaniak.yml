@@ -59,9 +59,10 @@ jobs:
           sed -i 's#"/auditplaner/"#"/"#g' dist/manifest.json
           if [ "$TARGET" = test ]; then
             # Test-Kopie: eigene Datenbank, sichtbar als TEST gekennzeichnet, nicht für Suchmaschinen
-            sed -i "s#^const SB_DEFAULT_URL=.*#const SB_DEFAULT_URL='$TEST_SB_URL';#; s#^const SB_DEFAULT_KEY=.*#const SB_DEFAULT_KEY='$TEST_SB_KEY';#" dist/js/app.js
-            grep -q "$TEST_SB_URL" dist/js/app.js || { echo "::error::Test-Datenbank konnte nicht eingesetzt werden"; exit 1; }
-            if grep -q 'hepaappbedytamgdrzoo' dist/js/app.js; then echo "::error::Live-Datenbank steckt noch in der Test-Kopie – Abbruch"; exit 1; fi
+            SBF=$(grep -rl "^const SB_DEFAULT_URL=" dist/js); [ "$(echo "$SBF" | wc -w)" = 1 ] || { echo "::error::Datei mit SB_DEFAULT_URL nicht eindeutig gefunden"; exit 1; }
+            sed -i "s#^const SB_DEFAULT_URL=.*#const SB_DEFAULT_URL='$TEST_SB_URL';#; s#^const SB_DEFAULT_KEY=.*#const SB_DEFAULT_KEY='$TEST_SB_KEY';#" "$SBF"
+            grep -q "$TEST_SB_URL" "$SBF" || { echo "::error::Test-Datenbank konnte nicht eingesetzt werden"; exit 1; }
+            if grep -rq 'hepaappbedytamgdrzoo' dist; then echo "::error::Live-Datenbank steckt noch in der Test-Kopie – Abbruch"; exit 1; fi
             sed -i 's#<title>Anliker Audit Planer</title>#<title>TEST – Anliker Audit Planer</title>#' dist/index.html
             sed -i 's#"name": "Anliker Audit Planer"#"name": "TEST Audit Planer"#; s#"short_name": "Audit Planer"#"short_name": "TEST Planer"#' dist/manifest.json
             printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
