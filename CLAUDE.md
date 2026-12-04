@@ -11,8 +11,8 @@ Beratungen, Rapporten und Ferien der Auditoren. Sprache der Oberfläche: Deutsch
 - Vor jedem PR: App im Browser laden (Desktop- und Mobile-Breite) und in der Konsole
   prüfen, dass keine JavaScript-Fehler auftreten.
 - Bei jeder Änderung an der App die Versionsnummer erhöhen, und zwar überall in
-  `index.html`: im Header (`<span ... title="Version">v3.49</span>`) und in den Links
-  `css/style.css?v=3.49`, `js/merge.js?v=3.49` und allen `js/app/*.js?v=3.49`. Der `?v=`-Zusatz
+  `index.html`: im Header (`<span ... title="Version">v3.50</span>`) und in den Links
+  `css/style.css?v=3.50`, `js/merge.js?v=3.50` und allen `js/app/*.js?v=3.50`. Der `?v=`-Zusatz
   sorgt dafür, dass Browser nach einem Update keine alte Datei aus dem Cache verwenden.
 - Tests für die Zusammenführung: `node tests/merge.test.js` (muss grün sein).
 - Keine Browser-Dialoge (`confirm`, `prompt`, `alert`): `askConfirm()`, `askText()`,
@@ -74,8 +74,9 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   PLZ-Koordinaten (`PLZ`, `CFB`) für die Geokodierung
 - `01-basis` `status(e)`: berechnet den Status einer Baustelle
   (inactive, paused, planned, beratung, new, overdue, due, soon, ok); Werkhöfe sind nie `new`
+  Tourguide-Riegel `tg_min_gap` (Standard 14 Tage, höchstens der Rhythmus): nie vorschlagen, wenn das letzte Audit kürzer zurückliegt (`tgCandidates`)
   Verknüpfte Baustellen `e.linkGroup` (Bearbeiten «Gemeinsam auditieren mit», `linkSites`/`unlinkSite`/`linkMembers`):
-  noch nie auditierte rechnen ab dem letzten Audit der Gruppe (`linkRef` in `dl`/`status`), danach eigenes Audit (Bericht pro Einheit), Planen plant verknüpfte mit, `tgLocKey` = 'L:'+Gruppe (≤~300 m);
+  noch nie auditierte rechnen ab dem letzten Audit der Gruppe (`linkRef` in `dl`/`status`; zählt auch inaktive/pausierte Partner, die Frist läuft weiter), danach eigenes Audit (Bericht pro Einheit), Planen plant verknüpfte mit, `tgLocKey` = 'L:'+Gruppe (≤~300 m);
   neue Baustelle am selben Ort → Verknüpfen anbieten (`saveEntry`)
   Fristen in ganzen Kalendertagen (`dl()` mit `dueDate(e,ref)`, nie Millisekunden × Tage).
   Fristen relativ zum Rhythmus: `dueSoonDays(e)`/`dueOverDays(e)` (`due_soon_pct`/`due_overdue_pct`, begrenzt durch
@@ -237,6 +238,9 @@ KW-Nummern auf 1–52 begrenzen oder mit `dateToKW()` vergleichen, ohne das Jahr
 - Weitere Tabellen (aus `supabase/setup.sql`): `app_admins` + Funktion `is_app_admin()`,
   `audit_state_history` (automatischer Verlauf per Trigger), `audit_log`
   (Änderungsprotokoll, von der App nach jedem Speichern geschrieben), `presence`.
+- Admin-Schutz in der Datenbank (optional, `supabase/admin-schutz.sql` + Selbsttest `admin-schutz-selbsttest.sql`): Trigger
+  `audit_state_guard_trg` verwirft bei Nicht-Admins Änderungen an ferien, auditors, auditorColors, ghostAudits, orsKey, auditTarget,
+  deptMeta (ausser `_usage`) und Massenlöschungen (>10 Baustellen/Personen) – blockiert nie, verwirft nur. Neue Admin-Bereiche dort ergänzen.
 - RLS ist auf allen Tabellen aktiv; Zugriff nur für angemeldete Benutzer, Verlauf und
   Protokoll nur für Admins. Löschen der Zeile `audit_state` ist nicht erlaubt.
 
