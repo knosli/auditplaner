@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <script>
 // Immediately hide desktop UI on mobile before anything renders
-// («✕ Normal» in der Handy-Ansicht merkt sich die normale Ansicht für diese Sitzung: ap_full)
+// («🖥 Vollansicht» in der Handy-Ansicht merkt sich die normale Ansicht für diese Sitzung: ap_full)
 var _apFull=false;try{_apFull=sessionStorage.getItem('ap_full')==='1';}catch(e){}
 if(!_apFull&&(window.innerWidth < 768 || ('ontouchstart' in window && window.innerWidth < 1024))){
   document.write('<style id="mob-hide">body{overflow:hidden}#app,header,.tabs{display:none!important}</style>');
@@ -33,13 +33,13 @@ if('serviceWorker' in navigator){
 <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.css?v=1.5.3">
 <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.Default.css?v=1.5.3">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
-<link rel="stylesheet" href="css/style.css?v=3.50">
+<link rel="stylesheet" href="css/style.css?v=3.51">
 </head>
 <body>
 <div id="app" style="display:none">
 <!-- HEADER -->
 <div id="hdr" style="display:none">
-  <button type="button" id="mob-back" class="hb" onclick="toggleMobileView()" title="Zurück zur Handy-Ansicht">📱 Handy</button>
+  <button type="button" id="mob-back" class="hb" onclick="toggleMobileView()" title="Zurück zum Handy-Tagesplan">📱 Tagesplan</button>
   <div class="logo">A</div>
   <h1>Audit Planer</h1>
   <div id="sb-indicator" onclick="sbIndicatorClick()" title="Speicher-Status" style="display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:20px;background:rgba(255,255,255,.1);cursor:pointer;margin-left:4px;font-size:11px;font-weight:600;color:rgba(255,255,255,.5);transition:all .2s" onmouseover="this.style.background='rgba(255,255,255,.2)'" onmouseout="this.style.background='rgba(255,255,255,.1)'">
@@ -61,12 +61,16 @@ if('serviceWorker' in navigator){
   <div id="presence-bar" style="display:flex;align-items:center;gap:4px;margin-left:4px"></div>
   <button onclick="toggleDark()" class="hb" title="Dark Mode" style="font-size:14px">🌙</button>
   <button onclick="openGuide()" class="hb" title="Anleitung" style="font-size:14px">❓</button>
-  <span style="font-size:10px;color:rgba(255,255,255,.3);margin:0 4px;user-select:none" title="Version">v3.50</span>
+  <span style="font-size:10px;color:rgba(255,255,255,.3);margin:0 4px;user-select:none" title="Version">v3.51</span>
   <button onclick="doLogout()" class="hb" title="Abmelden" style="font-size:14px" id="logout-btn">⏻</button>
   <button onclick="toggleMobileView()" id="mobile-btn" class="hb" title="Mobile Ansicht" style="font-size:14px">📱</button>
   <div id="more-w" class="admin-only">
     <button class="hb" onclick="toggleMore(event)"><i class="ti ti-dots-vertical"></i> Admin <span id="ek-hbadge" class="ek-hb" style="display:none"></span></button>
     <div id="more-m">
+      <div class="mm-h">Häufig</div>
+      <button onclick="openPersonalImport();toggleMore()"><i class="ti ti-file-import"></i> Einsatzlisten importieren</button>
+      <button onclick="openTempWorkers();toggleMore()"><i class="ti ti-user-question"></i> Temporäre Mitarbeitende <span id="tw-count-badge"></span></button>
+      <button onclick="openSammelbox();toggleMore()"><i class="ti ti-inbox"></i> Sammelbox <span id="sb-count-badge"></span></button>
       <div class="mm-h">Stammdaten</div>
       <button onclick="openAudAdmin();toggleMore()"><i class="ti ti-users"></i> Auditoren verwalten</button>
       <button onclick="openDeptManager();toggleMore()"><i class="ti ti-building"></i> Abteilungen verwalten</button>
@@ -74,11 +78,8 @@ if('serviceWorker' in navigator){
       <button onclick="openPersonLists();toggleMore()"><i class="ti ti-address-book"></i> Personen-Listen verwalten</button>
       <div class="mm-h">Einsatzlisten & Personal</div>
       <button onclick="openEinsatzCheck();toggleMore()"><i class="ti ti-checklist"></i> Einsatzlisten-Kontrolle <span id="ek-badge"></span></button>
-      <button onclick="openPersonalImport();toggleMore()"><i class="ti ti-user-pause"></i> Personal-Import (Pausieren)</button>
       <button onclick="openPersonalBulk();toggleMore()"><i class="ti ti-user-edit"></i> Personal manuell erfassen</button>
       <button onclick="openPersonalWeeks();toggleMore()"><i class="ti ti-users"></i> Personal-Übersicht</button>
-      <button onclick="openSammelbox();toggleMore()"><i class="ti ti-inbox"></i> Sammelbox <span id="sb-count-badge"></span></button>
-      <button onclick="openTempWorkers();toggleMore()"><i class="ti ti-user-question"></i> Temporäre Mitarbeitende <span id="tw-count-badge"></span></button>
       <button onclick="openPiIgnore();toggleMore()"><i class="ti ti-tool"></i> Kundendienst-Liste</button>
       <button onclick="openInactList();toggleMore()"><i class="ti ti-square-off"></i> Inaktiv gesetzt (Audit-App) <span id="inact-badge"></span></button>
       <div class="mm-h">Auswertung & Protokoll</div>
@@ -809,23 +810,23 @@ if('serviceWorker' in navigator){
     <div style="display:flex;align-items:center;gap:8px">
       <span id="mob-sync" onclick="sbIndicatorClick()" style="font-size:10px;font-weight:600;cursor:pointer"></span>
       <span id="mob-user" style="color:rgba(255,255,255,.7);font-size:11px"></span>
-      <button onclick="toggleMobileView()" style="background:rgba(255,255,255,.15);border:none;color:#fff;cursor:pointer;border-radius:6px;padding:5px 8px;font-size:11px">✕ Normal</button>
+      <button onclick="toggleMobileView()" title="Zur Vollansicht (wie am Computer) wechseln" style="background:rgba(255,255,255,.15);border:none;color:#fff;cursor:pointer;border-radius:8px;padding:0 12px;min-height:40px;font-size:12px;font-weight:600">🖥 Vollansicht</button>
     </div>
   </div>
 
   <!-- Day navigation -->
   <div style="background:var(--sf);border-bottom:1px solid var(--bd);padding:8px 14px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
-    <button onclick="mobPrevDay()" style="background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:16px;color:var(--tx)">‹</button>
+    <button onclick="mobPrevDay()" aria-label="Vorheriger Tag" style="background:var(--sf2);border:1px solid var(--bd);border-radius:8px;min-width:48px;min-height:44px;padding:6px 14px;cursor:pointer;font-size:20px;color:var(--tx)">‹</button>
     <div style="text-align:center">
       <div id="mob-date-label" style="font-size:14px;font-weight:700;color:var(--tx)"></div>
       <div id="mob-count-label" style="font-size:11px;color:var(--tx2)"></div>
     </div>
-    <button onclick="mobNextDay()" style="background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:16px;color:var(--tx)">›</button>
+    <button onclick="mobNextDay()" aria-label="Nächster Tag" style="background:var(--sf2);border:1px solid var(--bd);border-radius:8px;min-width:48px;min-height:44px;padding:6px 14px;cursor:pointer;font-size:20px;color:var(--tx)">›</button>
   </div>
   <div style="padding:6px 14px;background:var(--sf);border-bottom:1px solid var(--bd);flex-shrink:0">
     <div style="display:flex;gap:6px">
-      <button onclick="mobToday()" style="flex:1;padding:6px;background:#EFF6FF;border:1px solid #93C5FD;border-radius:8px;color:#1D4ED8;font-size:12px;font-weight:600;cursor:pointer">📅 Heute</button>
-      <button onclick="mobSortByGPS()" id="mob-gps-btn" style="padding:6px 10px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;font-size:12px;cursor:pointer" title="Nach Standort sortieren">📍 Sortieren</button>
+      <button onclick="mobToday()" style="flex:1;min-height:40px;padding:6px;background:#EFF6FF;border:1px solid #93C5FD;border-radius:8px;color:#1D4ED8;font-size:12px;font-weight:600;cursor:pointer">📅 Heute</button>
+      <button onclick="mobSortByGPS()" id="mob-gps-btn" style="min-height:40px;padding:6px 10px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;font-size:12px;cursor:pointer;color:var(--tx)" title="Reihenfolge neu ab aktuellem Standort (GPS) berechnen">📍 Route ab Standort</button>
     </div>
   </div>
 
@@ -964,6 +965,9 @@ if('serviceWorker' in navigator){
   <div style="background:var(--sf);border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:500px;box-shadow:0 -8px 40px rgba(0,0,0,.3)">
     <div style="width:40px;height:4px;background:var(--bd);border-radius:2px;margin:0 auto 16px"></div>
     <h3 style="font-size:15px;font-weight:700;color:var(--tx);margin-bottom:14px"><i class="ti ti-circle-check" style="color:#10B981"></i> Audit erfassen</h3>
+    <div id="mob-audit-sum" style="display:none;padding:12px 14px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;margin-bottom:10px;font-size:14px;color:var(--tx);line-height:1.5"></div>
+    <button type="button" id="mob-audit-chg" onclick="mobAuditMode('full')" style="display:none;background:none;border:none;color:var(--blue);font-size:13px;padding:8px 0 14px;cursor:pointer;text-decoration:underline">Datum oder Auditor ändern</button>
+    <div id="mob-audit-edit">
     <div style="position:relative;margin-bottom:12px">
       <input id="mob-audit-search" placeholder="Baustelle suchen…" oninput="mobAuditSearch(this.value)"
         style="width:100%;padding:10px 14px;border:1px solid var(--bd);border-radius:10px;font-size:14px;background:var(--sf2);color:var(--tx);box-sizing:border-box">
@@ -978,9 +982,10 @@ if('serviceWorker' in navigator){
         <select id="mob-audit-aud" style="width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;font-size:14px;background:var(--sf2);color:var(--tx);box-sizing:border-box"></select>
       </div>
     </div>
+    </div>
     <div style="display:flex;gap:10px">
-      <button onclick="closeMobAudit()" style="flex:1;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--sf2);cursor:pointer;font-size:14px;color:var(--tx)">Abbrechen</button>
-      <button onclick="confirmMobAudit()" style="flex:1;padding:12px;border-radius:10px;border:none;background:#10B981;color:#fff;cursor:pointer;font-size:14px;font-weight:700">✓ Auditiert</button>
+      <button onclick="closeMobAudit()" style="flex:1;padding:14px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--sf2);cursor:pointer;font-size:14px;color:var(--tx)">Abbrechen</button>
+      <button onclick="confirmMobAudit()" style="flex:1.4;padding:14px 12px;border-radius:10px;border:none;background:#10B981;color:#fff;cursor:pointer;font-size:15px;font-weight:700">✓ Audit bestätigen</button>
     </div>
   </div>
 </div>
@@ -988,26 +993,26 @@ if('serviceWorker' in navigator){
 <script src="vendor/leaflet/leaflet.js?v=1.9.4"></script>
 <script src="vendor/markercluster/leaflet.markercluster.js?v=1.5.3"></script>
 <script src="vendor/xlsx/xlsx.full.min.js?v=0.18.5"></script>
-<script src="js/merge.js?v=3.50"></script>
+<script src="js/merge.js?v=3.51"></script>
 <!-- Programm-Logik, nach Themen aufgeteilt (Reihenfolge wichtig: klassische Scripts, gemeinsame globale Funktionen) -->
-<script src="js/app/01-basis.js?v=3.50"></script>
-<script src="js/app/02-karte.js?v=3.50"></script>
-<script src="js/app/03-planen.js?v=3.50"></script>
-<script src="js/app/04-auditoren-ferien.js?v=3.50"></script>
-<script src="js/app/05-personen-audits.js?v=3.50"></script>
-<script src="js/app/06-rapporte.js?v=3.50"></script>
-<script src="js/app/07-kw-planung.js?v=3.50"></script>
-<script src="js/app/08-menue-dialoge.js?v=3.50"></script>
-<script src="js/app/09-handy.js?v=3.50"></script>
-<script src="js/app/10-login-benutzer.js?v=3.50"></script>
-<script src="js/app/11-einstellungen.js?v=3.50"></script>
-<script src="js/app/12-tourguide.js?v=3.50"></script>
-<script src="js/app/13-personal.js?v=3.50"></script>
-<script src="js/app/14-personal-import.js?v=3.50"></script>
-<script src="js/app/15-sync.js?v=3.50"></script>
-<script src="js/app/16-admin-protokoll.js?v=3.50"></script>
-<script src="js/app/17-export-hilfen.js?v=3.50"></script>
-<script src="js/app/18-nutzung-start.js?v=3.50"></script>
+<script src="js/app/01-basis.js?v=3.51"></script>
+<script src="js/app/02-karte.js?v=3.51"></script>
+<script src="js/app/03-planen.js?v=3.51"></script>
+<script src="js/app/04-auditoren-ferien.js?v=3.51"></script>
+<script src="js/app/05-personen-audits.js?v=3.51"></script>
+<script src="js/app/06-rapporte.js?v=3.51"></script>
+<script src="js/app/07-kw-planung.js?v=3.51"></script>
+<script src="js/app/08-menue-dialoge.js?v=3.51"></script>
+<script src="js/app/09-handy.js?v=3.51"></script>
+<script src="js/app/10-login-benutzer.js?v=3.51"></script>
+<script src="js/app/11-einstellungen.js?v=3.51"></script>
+<script src="js/app/12-tourguide.js?v=3.51"></script>
+<script src="js/app/13-personal.js?v=3.51"></script>
+<script src="js/app/14-personal-import.js?v=3.51"></script>
+<script src="js/app/15-sync.js?v=3.51"></script>
+<script src="js/app/16-admin-protokoll.js?v=3.51"></script>
+<script src="js/app/17-export-hilfen.js?v=3.51"></script>
+<script src="js/app/18-nutzung-start.js?v=3.51"></script>
 <!-- ONBOARDING GUIDE MODAL -->
 <div id="guide-bg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:5000;align-items:center;justify-content:center">
   <div style="background:var(--sf);border-radius:16px;width:560px;max-width:95vw;max-height:90vh;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.4);display:flex;flex-direction:column">
@@ -1340,6 +1345,10 @@ if('serviceWorker' in navigator){
   <div style="background:var(--sf);border-radius:12px;padding:24px;width:640px;max-width:95vw;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
     <h3 style="font-size:15px;font-weight:700;color:var(--tx);margin-bottom:8px"><i class="ti ti-user-question" style="color:var(--blue)"></i> Temporäre Mitarbeitende</h3>
     <p style="font-size:12px;color:var(--tx2);margin-bottom:12px">Aus dem letzten Personal-Import pro Einheit. Wird bei jedem neuen Import für die jeweilige Einheit automatisch ersetzt (kein Verlauf, immer aktueller Stand). Bewusst nur die Personal-Nr, keine Namen (Datenschutz).</p>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <button type="button" onclick="twCopyNext()" style="min-height:44px;padding:8px 16px;border-radius:var(--rs);border:none;background:var(--blue);color:#fff;cursor:pointer;font-size:13px;font-weight:700">📋 Nächste offene kopieren</button>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--tx);cursor:pointer"><input type="checkbox" id="tw-open-only" onchange="twSetOpenOnly(this.checked)" style="width:18px;height:18px"> Nur offene anzeigen</label>
+    </div>
     <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px">
       <thead><tr style="text-align:left;border-bottom:1px solid var(--bd)">
         <th style="padding:6px 8px;color:var(--tx2);font-weight:600">Personal-Nr.</th>

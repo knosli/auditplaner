@@ -278,7 +278,7 @@ async function askAdminPw(what){
 // Rückgängig: vor einer Änderung aufrufen. Nach der Änderung erscheint unten ein Hinweis mit
 // «Rückgängig». Rückgängig nimmt nur die eigene Änderung zurück (Merge), Änderungen anderer
 // Benutzer, die inzwischen dazugekommen sind, bleiben erhalten.
-function undoPoint(label,refresh){
+function undoPoint(label,refresh,icon){
   const before=mgClone(sbCollect());
   setTimeout(()=>{
     const after=mgClone(sbCollect());
@@ -288,14 +288,14 @@ function undoPoint(label,refresh){
       saveNow();sbRefreshUI();
       try{if(refresh)refresh();}catch(e){console.warn(e);}
       showToast('↩ Rückgängig gemacht',2000);
-    });
+    },icon);
   },0);
 }
-function showUndo(label,onUndo){
+function showUndo(label,onUndo,icon){
   let el=document.getElementById('undo-toast');
   if(!el){el=document.createElement('div');el.id='undo-toast';el.innerHTML='<span></span><button type="button">Rückgängig</button>';document.body.appendChild(el);}
   const t=document.getElementById('toast');if(t)t.style.display='none';
-  el.querySelector('span').textContent='🗑 '+label;
+  el.querySelector('span').textContent=(icon||'🗑')+' '+label;
   el.querySelector('button').onclick=()=>{el.style.display='none';clearTimeout(el._t);onUndo();};
   el.style.display='flex';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.display='none';},8000);
 }

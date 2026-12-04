@@ -16,6 +16,8 @@ body{font-family:'Inter',sans-serif;font-size:13px;color:var(--tx);background:va
   body.full-view #tabs::-webkit-scrollbar,body.full-view #stats::-webkit-scrollbar{display:none}
 }
 @media(max-width:1023px){body.full-view #mob-back{display:flex;background:var(--blue);border-color:transparent;color:#fff;flex-shrink:0}}
+/* Rückweg zum Handy-Tagesplan immer sichtbar: auf schmalen Bildschirmen schwebend unten rechts (Kopfzeile kann seitlich überlaufen) */
+@media(max-width:767px){body.full-view #mob-back{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2500;min-height:48px;padding:0 18px;border-radius:24px;font-size:14px;font-weight:700;align-items:center;box-shadow:0 4px 16px rgba(0,0,0,.3)}}
 /* Volle Ansicht auf dem Handy: KW-Planung passt in die Bildschirmbreite (Hochformat: Tage untereinander),
    Detail-Panel liegt über der Baustellen-Liste statt dahinter */
 @media(max-width:1023px){
