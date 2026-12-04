@@ -1,0 +1,10 @@
+# Zeilenenden: im Repository und im Arbeitsordner immer LF (Windows-Git soll nichts umwandeln)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.ico binary
+*.jpg binary
+*.woff2 binary
+
+# Fremde Bibliotheken unverändert lassen (keine Zeilenenden-Umwandlung)
+vendor/** -text
