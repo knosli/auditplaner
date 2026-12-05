@@ -101,7 +101,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
 - `04-auditoren-ferien` Ferien und Wunschferien (Gantt). Überschneidung (rot, ab `wf_overlap`) = verschiedene Personen pro Tag aus bewilligten Ferien + Wünschen,
   nur an Tagen mit Wunsch; vor «Bestätigen» zeigt `confirmWunsch` (via `ferAbsencesIn`), wer schon fehlt und wer beantragt hat.
   Gemeinsame Zeitleiste `#fer-both-chart` (`renderFerBoth`, `ferGanttHTML(...,'both')`): voll = bewilligt, schraffiert = Wunsch – seit v3.60
-  die EINZIGE Ferien-Zeitleiste (`#fer-chart`/`#wf-chart` entfernt; `renderFerChart`/`renderWunschChart` zeichnen sie). Darunter «Ferien erfassen (Admin)»
+  die EINZIGE Ferien-Zeitleiste (`#fer-chart`/`#wf-chart` entfernt; `renderFerChart`/`renderWunschChart` zeichnen sie). Darunter «Ferien erfassen (Admin)» (ganze Karte `admin-only`, normale Benutzer sehen gleich die Wunschferien)
   mit Liste (standardmässig offen) und «Wunschferien» mit Liste. Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
   Wünsche: eigene oder Admin. Bearbeiten über `uiForm()` (Formular-Dialog) oder Klick auf den Balken
 - `05-personen-audits` Personen-Audits und Personenregister
