@@ -106,6 +106,40 @@ const res=await pg.evaluate(async()=>{
   ok('S8 B sieht und nutzt die Startadresse von A nicht',startAddr()===''&&(await getHomeCoords())===null);
   {const b=document.createElement('button');b.setAttribute('onclick',"selEntry('Bahnhof Luzern')");b.innerText='Baustelle Meier';
    ok('S9 Nutzung: feste Ereignisnamen ohne Arbeitsdaten',usageKeyOf(b,'onclick')==='selEntry'&&usageLabelOf(b)==='');}
+  ['audit_start','audit_start_owner','audit_start_geo_for','audit_start_lat','audit_start_lng'].forEach(k=>localStorage.removeItem(k));
+  // ---------- Entscheide Teil 3 (B, C, D) und neue Hilfen (F) ----------
+  currentUser='';
+  {const mk=(n,f)=>Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?0:f*60));const ls=S('tg_lunch_start')*60;
+   const base={D:mk(2,10),dur:new Map([[1,60]]),fixT:new Map([[1,ls-55]]),loc:new Map(),persN:new Map(),days:[{ds:'2026-12-08',events:[]}]};
+   _tgCalc={...base,cache:new Map(),fixDur:new Set()};const a=tgSim([{t:'bs',node:1}]);
+   _tgCalc={...base,cache:new Map(),fixDur:new Set([1])};const b2=tgSim([{t:'bs',node:1}]);
+   ok('C1 normale Dauer wird vor dem Mittag gekürzt',a.sched[0].short>0.5);ok('C2 fest erfasste Dauer nie gekürzt',!(b2.sched[0].short>0.5));}
+  {const cur=dateToKW(today()),cy=isoYear(today()),tk=kwNum(cur+1),ty=kwYear(cur+1),pv=kwNum(cur-1),py=kwYear(cur-1),p2=kwNum(cur-2),p2y=kwYear(cur-2);
+   ok('D1 Personal aktuelle + Vorwoche → vorläufig',tgPersonalState({personalHistory:[{kw:cur,year:cy,count:5},{kw:pv,year:py,count:4}]},tk,ty)==='prov');
+   ok('D2 ohne Liste der aktuellen Woche → kein Vorschlag',!['prov','ok'].includes(tgPersonalState({personalHistory:[{kw:pv,year:py,count:5},{kw:p2,year:p2y,count:4}],lastPersonalKW:pv,lastPersonalCount:5},tk,ty)));}
+  {auditors=['Anna A'];auditorMeta={'Anna A':{homeLat:47.05,homeLng:8.30}};ferien=[];ferienWunsch=[];beratPlan=[];rapporte=[];personAudits=[];plans=[];
+   const KW=dateToKW(today())+1,KN=kwNum(KW),YR=kwYear(KW),mo=kwToDate(KW);
+   const site=(id,name,last,extra={})=>Object.assign({id,name,dept:'Hochbau Luzern',type:'hb',active:true,rhythm:28,lastAudit:last,auditHistory:[{date:last,kw:1,auditor:'Anna A'}],addr:'x',lat:47.051,lng:8.301,zeitbedarf:60,personalHistory:[{kw:KN,year:YR,count:8}],lastPersonalKW:KN,lastPersonalCount:8},extra);
+   data=[site(1,'Rot',rpAddDays(mo,-60)),site(2,'Gelb',rpAddDays(mo,-24),{lat:47.052})];
+   const oS=S;const cfg={tg_day_hours:2.8,tg_day_tol:60,tg_week_tol:120,tg_yellow_harvest:1};S=k=>k in cfg?cfg[k]:oS(k);
+   openTourguide();document.getElementById('tg-aud').value='Anna A';document.getElementById('tg-kw').value=String(KW);tgUpdateDays();
+   document.querySelectorAll('#tg-days input').forEach(cb=>cb.checked=(+cb.value===0));
+   const nm=()=>_tg?_tg.sets[0].map(j=>_tg.nodeEntry.get(j).name):[];
+   await tgCompute();ok('B1 Gelbe nicht mitgenommen, wenn Überzeit entstünde',nm().includes('Rot')&&!nm().includes('Gelb'),JSON.stringify(nm()));
+   cfg.tg_day_hours=5;await tgCompute();ok('B2 Gelbe mitgenommen, wenn ohne Überzeit Platz',nm().includes('Gelb'));
+   const tx=document.getElementById('tg-result').textContent;ok('F2 Kurzfassung: eingeplant / offen / zu entscheiden',tx.includes('Eingeplant:')&&tx.includes('Offen (rot/orange):')&&tx.includes('Zu entscheiden:'));
+   plans.push({id:777,bsId:99,auditor:'Beat B',date:mo});await tgApply();plans.push({id:778,bsId:98,auditor:'Anna A',date:mo});
+   tgUndoApply();ok('F1 Rückgängig entfernt nur die Planungen der Übernahme',plans.length===2&&plans.some(p=>p.id===777)&&plans.some(p=>p.id===778));
+   document.getElementById('tg-bg').style.display='none';S=oS;}
+  {auditors=['Anna A'];const d0=kwToDate(dateToKW(today())+1);
+   data=[{id:1,name:'Rot ungeplant',dept:'Hochbau Luzern',active:true,rhythm:28,lastAudit:'2026-01-01',auditHistory:[],lat:47,lng:8},{id:2,name:'Ohne Punkt',dept:'Hochbau Luzern',active:true,rhythm:28,lastAudit:'2026-01-01',auditHistory:[],addr:'Weg 1'},
+         {id:3,name:'A',dept:'x',active:true,rhythm:28,lastAudit:today(),auditHistory:[],lat:47,lng:8,zeitbedarf:90},{id:4,name:'B',dept:'x',active:true,rhythm:28,lastAudit:today(),auditHistory:[],lat:47,lng:8}];
+   plans=[{id:1,bsId:3,auditor:'Anna A',date:d0,time:'08:00'},{id:2,bsId:4,auditor:'Anna A',date:d0,time:'09:00'}];
+   const it=weekTodoItems();ok('F3 Arbeitsliste: rot ungeplant, ohne Kartenpunkt, Fixtermin-Konflikt',it.some(x=>x.grp==='red')&&it.some(x=>x.grp==='geo')&&it.some(x=>x.grp==='fix'));}
+  {auditors=['Anna A','Beat B'];ferien=[{id:1,auditor:'Anna A',von:'2027-06-01',bis:'2027-06-10',label:'Ferien'}];ferienWunsch=[{id:2,auditor:'Beat B',von:'2027-06-08',bis:'2027-06-12',label:'Wunsch'}];
+   setView('aud',document.getElementById('tab-aud'));document.getElementById('fer-year').value='2027';setFerPeriod('T2');
+   const c=document.getElementById('fer-both-chart'),bars=[...c.querySelectorAll('div[title*="Tag"]')];
+   ok('F4 gemeinsame Zeitleiste: voll + schraffiert + Überschneidung',bars.length===2&&bars.some(x=>x.style.background.includes('repeating'))&&c.querySelectorAll('div[title^="Überschneidung"]').length===1);}
   return R;
 });
 for(const r of res)console.log((r[1]?'✓ ':'✗ ')+r[0]+(r[2]?'  '+r[2]:''));

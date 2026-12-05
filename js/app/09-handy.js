@@ -631,7 +631,7 @@ function mobDayStopList(dayPlans,dayBeratPlans,dayPersonPlans){
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
     const pt=timeOf(p),ft=fvDayOK(e,p.date)?fvTime(e):null;   // einmaliger Termin geht dem festen Besuchstermin vor
     const time=pt!=null?pt:(ft!=null&&Number.isFinite(+ft)?+ft:null);
-    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e,dateToKW(p.date),isoYear(p.date))||0)});
+    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e,dateToKW(p.date),isoYear(p.date))||0),fixDur:!!e.zeitbedarf});
   });
   dayBeratPlans.forEach(p=>{
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
@@ -826,7 +826,7 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
   const time=n=>stops[n-1].time;
   const duration=n=>Math.max(0,+stops[n-1].dur||0);
   const ZS=S('tg_znueni_start')*60,ZE=ZS+S('tg_znueni_dur'),ZT=S('tg_znueni_through')>0;
-  const LS=S('tg_lunch_start')*60,BE=LS+S('tg_lunch_dur'),AF=S('tg_audit_flex');
+  const LS=S('tg_lunch_start')*60,BE=LS+S('tg_lunch_dur'),AF0=S('tg_audit_flex');
   const d0=new Date(),localDay=d0.getFullYear()+'-'+String(d0.getMonth()+1).padStart(2,'0')+'-'+String(d0.getDate()).padStart(2,'0');
   const nowMinute=date===localDay?d0.getHours()*60+d0.getMinutes():-Infinity;
   const evaluate=seq=>{
@@ -835,7 +835,7 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
     // Erster Audit-Beginn am konfigurierten Tagesbeginn (Abfahrt allenfalls früher); heute nie vor «jetzt»
     let t=Math.max(S('tg_day_start')*60-firstDrive,nowMinute),drive=0,late=0,cur=start;
     for(const n of seq){
-      const tr=D[cur][n]/60;drive+=tr;const stp=stops[n-1],tm=time(n);let du=duration(n);
+      const tr=D[cur][n]/60;drive+=tr;const stp=stops[n-1],tm=time(n);let du=duration(n);const AF=stp.fixDur?0:AF0;   // fest erfasste Dauer nie kürzen
       let st=t+tr;
       if(tm!=null)st=Math.max(st,tm);
       if(stp.type==='P'){

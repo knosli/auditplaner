@@ -192,6 +192,7 @@ function renderWunschList(){
 function renderWunschChart(){
   const el=document.getElementById('wf-chart');if(!el)return;
   el.innerHTML=ferGanttHTML(ferienWunsch,true);
+  renderFerBoth();
 }
 // ═══ GEMEINSAME FERIEN-GANTT-DARSTELLUNG ═══
 // Eine Funktion für beide Übersichten (fixe Ferien + Wunschferien), damit Darstellung, Jahr und
@@ -255,11 +256,12 @@ function ferGanttHTML(entries,isWish){
       const s=Math.max(0,idx(ferLocalDate(f.von))),e=Math.min(nDays-1,idx(ferLocalDate(f.bis)));
       if(s>e)return'';
       const len=e-s+1; // inklusive Enddatum -> einzelne Tage werden korrekt als 1 Tag dargestellt
-      const bg=isWish?`repeating-linear-gradient(45deg,${col}cc,${col}cc 4px,${col}55 4px,${col}55 8px)`:col;
-      const border=isWish?`1.5px dashed ${col}`:'none';
+      const w=isWish==='both'?!!f._wish:!!isWish;   // gemeinsame Zeitleiste: pro Balken
+      const bg=w?`repeating-linear-gradient(45deg,${col}cc,${col}cc 4px,${col}55 4px,${col}55 8px)`:col;
+      const border=w?`1.5px dashed ${col}`:'none';
       const txt=zoom?`<span style="padding:0 4px;font-size:10px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escH(f.label||'')}</span>`:'';
-      const canEdit=isWish?(ferIsAdmin()||a===currentUser):ferIsAdmin();
-      return`<div ${canEdit?`onclick="ferBarClick(${f.id},${isWish})" `:''}title="${escH(a)} – ${escH(f.label||'')}: ${fd(f.von)} – ${fd(f.bis)} (${len} Tag${len>1?'e':''})${canEdit?' · antippen zum Bearbeiten':''}" style="${canEdit?'cursor:pointer;':''}position:absolute;left:${pct(s)}%;width:max(${pct(len)}%,4px);top:3px;bottom:3px;background:${bg};border:${border};border-radius:4px;z-index:2;display:flex;align-items:center;overflow:hidden;box-sizing:border-box">${txt}</div>`;
+      const canEdit=w?(ferIsAdmin()||a===currentUser):ferIsAdmin();
+      return`<div ${canEdit?`onclick="ferBarClick(${f.id},${w})" `:''}title="${escH(a)} – ${escH(f.label||'')}: ${fd(f.von)} – ${fd(f.bis)} (${len} Tag${len>1?'e':''})${canEdit?' · antippen zum Bearbeiten':''}" style="${canEdit?'cursor:pointer;':''}position:absolute;left:${pct(s)}%;width:max(${pct(len)}%,4px);top:3px;bottom:3px;background:${bg};border:${border};border-radius:4px;z-index:2;display:flex;align-items:center;overflow:hidden;box-sizing:border-box">${txt}</div>`;
     }).join('');
     return`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
       <div style="width:120px;flex-shrink:0;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--tx)" title="${escH(a)}">
@@ -301,6 +303,12 @@ function ferGanttHTML(entries,isWish){
 function renderFerChart(){
   const el=document.getElementById('fer-chart');if(!el)return;
   el.innerHTML=ferGanttHTML(ferien,false);
+  renderFerBoth();
+}
+// Gemeinsame Zeitleiste pro Person: volle Balken = bewilligte Ferien, schraffiert = Wünsche, roter Streifen = Überschneidung
+function renderFerBoth(){
+  const el=document.getElementById('fer-both-chart');if(!el)return;
+  el.innerHTML=ferGanttHTML([...ferien,...ferienWunsch.map(w=>({...w,_wish:true}))],'both');
 }
 function renderFerList(){
   const admin=ferIsAdmin();

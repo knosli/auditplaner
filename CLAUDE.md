@@ -99,7 +99,8 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Karte, altes Beratungs-Fenster, Rapport-Outlook-Export (Outlook nur noch in der KW-Planung)
 - `02-karte` `setView`: Tabs Karte / KW-Planung / Auditoren / Übersicht / Personen-Audits
 - `04-auditoren-ferien` Ferien und Wunschferien (Gantt). Überschneidung (rot, ab `wf_overlap`) = verschiedene Personen pro Tag aus bewilligten Ferien + Wünschen,
-  nur an Tagen mit Wunsch; vor «Bestätigen» zeigt `confirmWunsch` (via `ferAbsencesIn`), wer schon fehlt und wer beantragt hat. Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
+  nur an Tagen mit Wunsch; vor «Bestätigen» zeigt `confirmWunsch` (via `ferAbsencesIn`), wer schon fehlt und wer beantragt hat.
+  Gemeinsame Zeitleiste `#fer-both-chart` (`renderFerBoth`, `ferGanttHTML(...,'both')`): voll = bewilligt, schraffiert = Wunsch. Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
   Wünsche: eigene oder Admin. Bearbeiten über `uiForm()` (Formular-Dialog) oder Klick auf den Balken
 - `05-personen-audits` Personen-Audits und Personenregister
 - `06-rapporte` Rapporte (inkl. ICS-Export)
@@ -126,7 +127,13 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
 - `11-einstellungen` Einstellungen & Regeln (`S(k)` liest eine Einstellung; Regeltexte `rulesHTML()`, Druck `printRules()`)
 - `12-tourguide` Tourguide / Tagesablauf-Simulation (`tg*`). Übernahme `tgApply` prüft den ganzen Vorschlag mit aktuellen Daten (`tgApplyProblems`/`tgStopProblem`: Auswahl `tgSelSig`,
   Planungen der Tage, Besuchstag, Bauferien, Ferien, Doppelplanung in der KW) – bei Problemen nichts übernehmen; Verschieben nur auf zulässige Tage (`tgMayDay`);
-  neue Berechnung macht den alten Vorschlag sofort ungültig, überholte Berechnungen brechen ab (`_tgRun`). Auswahl in `tgCompute`: nur rot/orange,
+  neue Berechnung macht den alten Vorschlag sofort ungültig, überholte Berechnungen brechen ab (`_tgRun`).
+  Nutzer-Entscheide 2026-12: nahe Baustellen um feste Termine haben Vorrang vor lange roten (`tg_force_days` = darf allein eine
+  neue Gegend eröffnen); Gelbe nur ohne Überzeit (`tryDay`); fest erfasste Dauer `e.zeitbedarf` nie kürzen (`_tgCalc.fixDur`,
+  Handy `stop.fixDur`); «vorläufig» nur mit Personal in der AKTUELLEN Woche (`tgPersonalState`).
+  Tourvorschau oben mit Kurzfassung (eingeplant / offen / zu entscheiden); «Letzte Übernahme rückgängig» (`tgLastApply`,
+  `tgUndoApply`, `#tg-undo`) entfernt nur die damals erzeugten Planungen. Arbeitsliste «Diese Woche klären» (`openWeekTodo`/
+  `weekTodoItems` in 08-menue-dialoge: rot ungeplant, ohne Kartenpunkt, fehlende Einsatzlisten, Fixtermin-Konflikte). Auswahl in `tgCompute`: nur rot/orange,
   «Ort ausschöpfen» (`harvest`, Umkreis `tg_harvest_min`), neue Gegend nur wenn sie ganz
   Platz hat (`mayOpen`), Gleichstand ±`tg_tie_min` → Grösse/★/Fälligkeit
   Ampel gilt am Audit-Tag (`status(e,now)`, `x.urgDay[d]`), keine 2. Fahrt in dieselbe Gegend pro
@@ -205,7 +212,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Personen-Audit: `paInfoHTML(p,{edit,compact})` zeigt Name, Abteilung, Baustelle, Adresse, PSP, Notiz und Spezialität; fehlt die
   Spezialität, direkt wählbar (`setPersonSpez`, `PERSON_SPEZ`) – Handy-Karten, KW-Planung, Popups, Liste
 - Nutzung & Arbeitsablauf (anonym, Admin → «Nutzung & Arbeitsablauf», `openUsage`): Klick-Zähler über `onclick`/`onchange`
-  (feste Ereignisnamen: Text-Argument nur als kurzer Code `^[a-z]…`, keine Bildschirm-Beschriftung als Label)
+  (feste Ereignisnamen: Text-Argument nur als kurzer Code `^[a-z]…`, keine Bildschirm-Beschriftung als Label; Tageszeit `h` wird seit v3.57 nicht mehr erfasst)
   (`usageKeyOf`, Schlüssel = Funktionsname[:erstes Text-Argument]) + Arbeitsschritte `usageWF('plan:panel'|…, label, planDatum)`
   mit Wochentag/Stunde/Vorlauf; pro Gerät (`ap_usage_dev`) in `deptMeta._usage.dev`, gespeichert alle 5 min (`usageFlush`)
 - `15-sync` Supabase-Verbindung (`sbFetch`, `sbInit`)

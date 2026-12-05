@@ -371,3 +371,49 @@ function renderGuideStep(){
   else{nextBtn.textContent='Weiter →';nextBtn.onclick=()=>guideStep(1);}
 }
 
+
+// ═══ ARBEITSLISTE «DIESE WOCHE KLÄREN» ═══
+// Sammelt, was in dieser und der nächsten KW eine Entscheidung braucht; jeder Eintrag führt zur passenden Aktion.
+// Nicht-Admins sehen nur ihre eigenen Termin-Konflikte; Einsatzlisten nur für Admins.
+function weekTodoItems(){
+  const admin=document.body.classList.contains('admin-mode'),cur=dateToKW(today());
+  const ws=kwToDate(cur),we=kwToDate(cur+2),inRange=ds=>ds&&ds>=ws&&ds<we;
+  const planned=new Set(plans.filter(p=>inRange(p.date)).map(p=>p.bsId));
+  const out=[];
+  // 1. Rote Baustellen ohne Planung in dieser/nächster Woche
+  data.filter(e=>e.active&&!e.noAudit&&e.type!=='werkhof'&&status(e)==='overdue'&&!planned.has(e.id))
+    .sort((a,b)=>dl(a)-dl(b)).forEach(e=>out.push({grp:'red',txt:bsLabel(e)+` <span style="color:var(--tx3)">· ${-dl(e)} Tage überfällig</span>`,act:`weekTodoGo('site',${e.id})`,btn:'Anzeigen / planen'}));
+  // 2. Fällige Baustellen ohne Kartenpunkt (Tourguide und Route können sie nicht rechnen)
+  data.filter(e=>e.active&&!e.noAudit&&['overdue','due'].includes(status(e))&&!(+e.lat&&+e.lng))
+    .forEach(e=>out.push({grp:'geo',txt:bsLabel(e)+(e.addr?` <span style="color:var(--tx3)">· ${escH(e.addr)}</span>`:' <span style="color:var(--tx3)">· keine Adresse</span>'),act:`weekTodoGo('edit',${e.id})`,btn:'Bearbeiten'}));
+  // 3. Einsatzlisten der aktuellen KW fehlen (nur Admin)
+  if(admin&&typeof ekState==='function'){const st=ekState();st.missing.forEach(r=>out.push({grp:'ek',txt:`Einsatzliste KW ${st.cur.kw} fehlt: <b>${escH(r.q)}</b>`,act:`weekTodoGo('ek')`,btn:'Einsatzlisten-Kontrolle'}));}
+  // 4. Fixtermine, die sich am selben Tag überschneiden (Planungen mit Uhrzeit, Beratungen, Rapporte)
+  const auds=admin?auditors:[currentUser].filter(Boolean);
+  for(let i=0;i<14;i++){const ds=rpAddDays(ws,i);if(!inRange(ds))continue;
+    auds.forEach(a=>{
+      const items=[];
+      plans.filter(p=>p.date===ds&&p.auditor===a).forEach(p=>{const e=data.find(x=>x.id===p.bsId);const t=planTimeMin(p)??(e?fvTime(e):null);if(t!=null&&e)items.push({t,d:tgAuditMin(e),l:e.name});});
+      beratPlan.filter(p=>p.date===ds&&p.auditor===a&&planTimeMin(p)!=null).forEach(p=>{const e=data.find(x=>x.id===p.bsId);items.push({t:planTimeMin(p),d:S('tg_fixed_berat'),l:'Beratung '+(e?e.name:'')});});
+      rapporte.filter(r=>r.date===ds&&(r.auditor===a||(r.auditors||[]).includes(a))&&planTimeMin(r)!=null).forEach(r=>items.push({t:planTimeMin(r),d:+r.dur||60,l:r.type||'Rapport'}));
+      items.sort((x,y)=>x.t-y.t);
+      for(let k=1;k<items.length;k++){const p0=items[k-1],p1=items[k];if(p1.t<p0.t+p0.d)out.push({grp:'fix',txt:`${escH(a)} · ${['So','Mo','Di','Mi','Do','Fr','Sa'][parseDate(ds).getDay()]} ${fd(ds)}: <b>${escH(p0.l)}</b> ${tgHM(p0.t)} (${p0.d} min) überschneidet <b>${escH(p1.l)}</b> ${tgHM(p1.t)}`,act:`weekTodoGo('kw','${ds}')`,btn:'In KW-Planung'});}
+    });}
+  return out;
+}
+function openWeekTodo(){
+  const items=weekTodoItems(),cur=dateToKW(today());
+  const G=[['red','🔴 Dringend (rot) und nicht geplant'],['fix','⏰ Fixtermine überschneiden sich'],['geo','📍 Fällig, aber ohne Kartenpunkt'],['ek','📋 Einsatzlisten fehlen']];
+  const html=`<p style="font-size:12px;color:var(--tx2)">Was in ${kwLabel(cur)} und ${kwLabel(cur+1)} geklärt werden muss. Jede Zeile führt direkt zur passenden Stelle.</p>`+
+    (items.length?G.map(([g,t])=>{const l=items.filter(x=>x.grp===g);if(!l.length)return'';
+      return`<h4 style="margin:14px 0 6px;font-size:13px">${t} (${l.length})</h4>`+l.slice(0,40).map(x=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--bd);font-size:12px"><span style="flex:1;min-width:0">${x.txt}</span><button type="button" class="ui-btn" style="white-space:nowrap" onclick="${x.act}">${x.btn}</button></div>`).join('')+(l.length>40?`<div style="font-size:11px;color:var(--tx3)">… und ${l.length-40} weitere</div>`:'');}).join('')
+    :'<p style="font-size:13px">✓ Nichts zu klären.</p>');
+  admModal('🗒 Diese Woche klären',html);
+}
+function weekTodoGo(kind,arg){
+  document.getElementById('adm-bg')?.remove();
+  if(kind==='site'){setView('map',[...document.querySelectorAll('#tabs .tab')].find(t=>(t.getAttribute('onclick')||'').includes("'map'")));selEntry(arg);}
+  else if(kind==='edit')openEdit(arg);
+  else if(kind==='ek')openEinsatzCheck();
+  else if(kind==='kw'){setView('cal',[...document.querySelectorAll('#tabs .tab')].find(t=>(t.getAttribute('onclick')||'').includes("'cal'")));setCalView('week');weekOff=kwIdx(arg)-dateToKW(today());renderKW();}
+}

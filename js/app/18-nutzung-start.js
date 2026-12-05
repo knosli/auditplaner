@@ -10,7 +10,8 @@ function usageAdd(key,label,ld){
   try{
     const now=new Date(),wd=(now.getDay()+6)%7,h=now.getHours();
     const u=_usagePending[key]||(_usagePending[key]={n:0,wd:[0,0,0,0,0,0,0],h:Array(24).fill(0),l:''});
-    u.n++;u.wd[wd]++;u.h[h]++;if(label&&!u.l)u.l=String(label).replace(/\s+/g,' ').trim().slice(0,50);
+    u.n++;u.wd[wd]++;   // Tageszeit (h) wird seit v3.57 nicht mehr erfasst (nicht nötig); alte Werte bleiben im Format
+    if(label&&!u.l)u.l=String(label).replace(/\s+/g,' ').trim().slice(0,50);
     if(ld!=null){u.ld=u.ld||[0,0,0];u.ld[Math.max(0,Math.min(2,ld))]++;}
   }catch(e){}
 }
