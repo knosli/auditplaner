@@ -300,10 +300,44 @@ function showUndo(label,onUndo,icon){
   el.style.display='flex';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.display='none';},8000);
 }
 function dlJSON(obj,fn){const b=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;a.click();}
-function teamExport(){dlJSON({...sbCollect(),tlog,savedAt:new Date().toISOString(),type:'team',v:2},'anliker_backup_'+today()+'.json');showToast('📤 Sicherung heruntergeladen',3000);}
-
-
-async function loadJSON(file,fromModal=false){if(!file)return;if(!await askAdminPw('Backup laden (ersetzt die Daten für alle Benutzer)'))return;const r=new FileReader();r.onload=e=>{try{const p=JSON.parse(e.target.result);const vals={};for(const f in SB_FIELDS)if(p[f]!==undefined)vals[f]=p[f];if(!vals.data)throw new Error('Keine Baustellen in der Datei');if(p.tlog)tlog=p.tlog;sbApply(vals);const st=document.getElementById('json-st');if(st)st.textContent=`✓ ${data.length} Baustellen, ${plans.length} Planungen`;saveNow();sbRefreshUI();buildCalBS();if(fromModal)setTimeout(closeModal,1400);else showToast('✓ Sicherung geladen',2500);}catch(ex){showToast('⚠ Fehler: '+ex.message,4000);}};r.readAsText(file);}
+// Routen-Schlüssel gehört nicht in heruntergeladene Dateien (Sicherung, Rettungskopie)
+function backupVals(o){const c={...o};delete c.orsKey;return c;}
+function teamExport(){dlJSON({...backupVals(sbCollect()),tlog,savedAt:new Date().toISOString(),type:'team',v:2},'anliker_backup_'+today()+'.json');showToast('📤 Sicherung heruntergeladen',3000);}
+// Sicherungsdatei vollständig prüfen, BEVOR etwas übernommen wird. Rückgabe: Fehlertext ('' = in Ordnung).
+// Fehlende optionale Felder sind erlaubt (ältere Sicherungen); vorhandene Felder müssen den richtigen Typ haben.
+function backupCheck(p){
+  if(!p||typeof p!=='object'||Array.isArray(p))return'Die Datei enthält keine Sicherung';
+  const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  const arrObj=['data','plans','ferien','ghostAudits','personAudits','beratPlan','persons','piCollectBox','tempWorkers','ferienWunsch','rapporte','tlog'];
+  if(!Array.isArray(p.data))return'Feld «data» (Baustellen) fehlt oder ist keine Liste';
+  for(const f of arrObj){
+    if(p[f]===undefined||p[f]===null)continue;
+    if(!Array.isArray(p[f]))return`Feld «${f}» ist keine Liste`;
+    const i=p[f].findIndex(x=>!isObj(x));if(i>=0)return`Feld «${f}», Eintrag ${i+1}: kein gültiger Eintrag`;
+  }
+  if(p.auditors!=null&&!(Array.isArray(p.auditors)&&p.auditors.every(a=>typeof a==='string')))return'Feld «auditors» ist keine Namensliste';
+  for(const f of ['auditorMeta','auditorColors'])if(p[f]!=null&&!isObj(p[f]))return`Feld «${f}» hat ein ungültiges Format`;
+  if(p.deptMeta!=null){
+    if(!isObj(p.deptMeta))return'Feld «deptMeta» hat ein ungültiges Format';
+    if(p.deptMeta.customDepts!=null&&!Array.isArray(p.deptMeta.customDepts))return'Feld «deptMeta.customDepts» ist keine Liste';
+    if(p.deptMeta.deptMeta!=null&&!isObj(p.deptMeta.deptMeta))return'Feld «deptMeta.deptMeta» hat ein ungültiges Format';
+  }
+  if(p.auditTarget!=null&&!Number.isFinite(+p.auditTarget))return'Feld «auditTarget» ist keine Zahl';
+  if(p.orsKey!=null&&typeof p.orsKey!=='string')return'Feld «orsKey» ist kein Text';
+  return'';
+}
+async function loadJSON(file,fromModal=false){if(!file)return;if(!await askAdminPw('Backup laden (ersetzt die Daten für alle Benutzer)'))return;const r=new FileReader();r.onload=e=>{
+  const st=document.getElementById('json-st');
+  let p;try{p=JSON.parse(e.target.result);}catch(ex){showToast('⚠ Fehler: Datei ist kein lesbares JSON',4000);return;}
+  const err=backupCheck(p);if(err){if(st)st.textContent='⚠ '+err;showToast('⚠ Sicherung nicht geladen: '+err,6000);return;}
+  const vals={};for(const f in SB_FIELDS)if(p[f]!==undefined&&p[f]!==null)vals[f]=p[f];
+  if(!vals.orsKey)delete vals.orsKey;                      // ohne Schlüssel: eingerichteten Routen-Dienst behalten
+  // Übernahme mit Rückfall: scheitert ein Feld beim Übernehmen, wird der alte Stand wiederhergestellt (kein Speichern, kein Sync)
+  const before=mgClone(sbCollect()),tlogBefore=tlog;
+  try{for(const f in vals){const v=mgSafe(mgClone(vals[f]));try{SB_FIELDS[f].set(v);}catch(ex){throw new Error(`Feld «${f}»: ${ex.message}`);}}if(Array.isArray(p.tlog))tlog=mgSafe(p.tlog);}
+  catch(ex){for(const f in before){try{SB_FIELDS[f].set(before[f]);}catch(e2){}}tlog=tlogBefore;if(st)st.textContent='⚠ '+ex.message;showToast('⚠ Sicherung nicht geladen: '+ex.message,6000);return;}
+  if(st)st.textContent=`✓ ${data.length} Baustellen, ${plans.length} Planungen`;saveNow();sbRefreshUI();buildCalBS();if(fromModal)setTimeout(closeModal,1400);else showToast('✓ Sicherung geladen',2500);
+};r.readAsText(file);}
 
 
 

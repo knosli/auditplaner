@@ -136,15 +136,21 @@ function buildXLFilter(){
 
 function renderXL(){
   try{
-  const yr=2026;
+  // Gewähltes Jahr (ISO-Wochenjahr). Wochen 1…52/53 dieses Jahres. Massgebend ist das Datum eines Audits/einer Planung;
+  // alte Audit-Einträge nur mit KW-Nummer und ohne Datum haben kein bestimmbares Jahr: sie bleiben gespeichert, erscheinen
+  // aber in keinem Jahr (Hinweis in der Kopfzeile).
+  const yr=getSelectedYear('xl-year')||curIsoYear();
+  {const t=document.getElementById('xl-yr-lbl');if(t)t.textContent=yr;}
   const dept=document.getElementById('xl-dept-filter')?.value||'';
-  const kws=Array.from({length:52},(_,i)=>i+1);
-  const todKW=dateToKW(today());
+  const nW=dateToKW(yr+'-12-28');
+  const kws=Array.from({length:nW},(_,i)=>i+1);
+  const todKW=isoYear(today())===yr?dateToKW(today()):-1;
   let entries=data.filter(e=>e.active||e.paused);
   if(dept)entries=entries.filter(e=>e.dept===dept);
   entries.sort((a,b)=>{if(a.dept!==b.dept)return(a.dept||'').localeCompare(b.dept||'');return a.name.localeCompare(b.name);});
   const dbg=document.getElementById('xl-debug');
-  if(dbg)dbg.textContent=data.length+' Baustellen · '+entries.length+' angezeigt';
+  const noDate=entries.reduce((a,e)=>a+(e.auditHistory||[]).filter(h=>!h.date).length,0);
+  if(dbg)dbg.textContent=data.length+' Baustellen · '+entries.length+' angezeigt'+(noDate?' · '+noDate+' alte Audit-Einträge ohne Datum (Jahr unbekannt) nicht angezeigt':'');
   if(!entries.length){
     document.getElementById('xl-head').innerHTML='';
     document.getElementById('xl-body').innerHTML=`<tr><td colspan="60" style="padding:20px;text-align:center;color:#6B7280">
@@ -169,7 +175,7 @@ function renderXL(){
     // Dept separator
     if(e.dept!==acc.lastDept){
       acc.lastDept=e.dept;
-      acc.html+=`<tr><td colspan="${kws.length+4}" style="padding:3px 8px;background:#E5E7EB;font-size:11px;font-weight:700;color:#374151;border:1px solid #d1d5db;position:sticky;left:0">${e.dept||'—'}</td></tr>`;
+      acc.html+=`<tr><td colspan="${kws.length+4}" style="padding:3px 8px;background:#E5E7EB;font-size:11px;font-weight:700;color:#374151;border:1px solid #d1d5db;position:sticky;left:0">${escH(e.dept||'—')}</td></tr>`;
       rowIdx=0;
     }
     const isEven=rowIdx%2===0;
@@ -179,20 +185,20 @@ function renderXL(){
     const cells=kws.map(kw=>{
       const kwS=kwToDate(kw,yr),kwE=kwToDate(kw+1,yr);
       const isCur=kw===todKW;
-      const ah=(e.auditHistory||[]).find(h=>h.kw===kw||(h.date&&h.date>=kwS&&h.date<kwE));
+      const ah=(e.auditHistory||[]).find(h=>h.date&&h.date>=kwS&&h.date<kwE);
       const pl=plans.find(p=>p.bsId===e.id&&p.date>=kwS&&p.date<kwE);
       let cell='',bg=isCur?'#EFF6FF':zebraColor,col='#111',fw='400';
       if(ah){cell=audCode(ah.auditor);bg='#1A1D2E';col='#fff';fw='700';}
       else if(pl){cell=audCode(pl.auditor)+(pl.auditor&&pl.auditor!=='Unbekannt'?'*':'?');bg='#EDE9FE';col='#5B21B6';fw='600';}
-      return`<td style="padding:1px;border:1px solid ${isCur?'#93C5FD':'#e5e7eb'};text-align:center;font-size:9px;font-weight:${fw};background:${bg};color:${col};width:26px;min-width:26px" title="${ah?fd(ah.date)+' '+(ah.auditor||'XX'):pl?'Geplant '+fd(pl.date)+' '+pl.auditor:''}">${cell}</td>`;
+      return`<td style="padding:1px;border:1px solid ${isCur?'#93C5FD':'#e5e7eb'};text-align:center;font-size:9px;font-weight:${fw};background:${bg};color:${col};width:26px;min-width:26px" title="${escH(ah?fd(ah.date)+' '+(ah.auditor||'XX'):pl?'Geplant '+fd(pl.date)+' '+pl.auditor:'')}">${escH(cell)}</td>`;
     }).join('');
     const rb=e.paused?'opacity:.55':'';
     const sB=`padding:3px 6px;border:1px solid #e5e7eb;font-size:11px;background:${zebraColor};position:sticky;z-index:1`;
     acc.html+=`<tr style="${rb}">
-      <td style="${sB};left:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;max-width:170px" title="${e.name}">${e.type==='werkhof'?'🏠 ':e.type==='gu'?'◆ ':''}${e.name}${e.paused?' ⏸':''}</td>
-      <td style="${sB};left:170px;color:#6B7280;font-size:10px;max-width:90px;overflow:hidden;text-overflow:ellipsis">${(e.dept||'').split(' + ')[0].replace('Niederlassung ','NL ').replace('Erneuerungsbau ','EB ').replace('Hochbau ','HB ')}</td>
-      <td style="${sB};left:260px;color:#6B7280;font-size:10px">${e.prv||''}</td>
-      <td style="${sB};left:315px;color:#6B7280;font-size:10px">${e.bc||''}</td>
+      <td style="${sB};left:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;max-width:170px" title="${escH(e.name)}">${e.type==='werkhof'?'🏠 ':e.type==='gu'?'◆ ':''}${escH(e.name)}${e.paused?' ⏸':''}</td>
+      <td style="${sB};left:170px;color:#6B7280;font-size:10px;max-width:90px;overflow:hidden;text-overflow:ellipsis">${escH((e.dept||'').split(' + ')[0].replace('Niederlassung ','NL ').replace('Erneuerungsbau ','EB ').replace('Hochbau ','HB '))}</td>
+      <td style="${sB};left:260px;color:#6B7280;font-size:10px">${escH(e.prv||'')}</td>
+      <td style="${sB};left:315px;color:#6B7280;font-size:10px">${escH(e.bc||'')}</td>
       ${cells}</tr>`;
     return acc;
   },{html:'',lastDept:''});

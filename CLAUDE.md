@@ -82,6 +82,8 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Fristen relativ zum Rhythmus: `dueSoonDays(e)`/`dueOverDays(e)` (`due_soon_pct`/`due_overdue_pct`, begrenzt durch
   `due_soon_days`/`due_overdue_min`/`due_overdue_days`) – nie feste 10 Tage annehmen
 - `01-basis` `save()` (verzögert) / `saveNow()` / `load()`
+  Backup laden `loadJSON`: ganze Datei zuerst prüfen (`backupCheck`, nennt das ungültige Feld), Übernahme mit Rückfall, ohne `orsKey` bleibt der Schlüssel;
+  Downloads (Sicherung, Rettungskopie) ohne Routen-Schlüssel (`backupVals`)
 - `01-basis` Dialoge (`uiDialog`, `askConfirm`, `askText`) und Rückgängig (`undoPoint`)
 - `02-karte` Karte (Leaflet): `initMap`, `renderMarkers`, `renderList`, `selEntry` (Detail-Panel)
   Liste links: Tag «👷 N · KW x» = letzter Personal-Eintrag (`listPersTag`/`listPersLast`); «Personal da» + «▶ Aktivieren» nur mit
@@ -96,7 +98,8 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   bei «alle» Marker in Auditor-Farbe mit Kürzel `dayPlanIcon`). Entfernt: Rechtsklick-Schnellaudit, Personen-Audit-Knopf auf der
   Karte, altes Beratungs-Fenster, Rapport-Outlook-Export (Outlook nur noch in der KW-Planung)
 - `02-karte` `setView`: Tabs Karte / KW-Planung / Auditoren / Übersicht / Personen-Audits
-- `04-auditoren-ferien` Ferien und Wunschferien (Gantt). Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
+- `04-auditoren-ferien` Ferien und Wunschferien (Gantt). Überschneidung (rot, ab `wf_overlap`) = verschiedene Personen pro Tag aus bewilligten Ferien + Wünschen,
+  nur an Tagen mit Wunsch; vor «Bestätigen» zeigt `confirmWunsch` (via `ferAbsencesIn`), wer schon fehlt und wer beantragt hat. Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
   Wünsche: eigene oder Admin. Bearbeiten über `uiForm()` (Formular-Dialog) oder Klick auf den Balken
 - `05-personen-audits` Personen-Audits und Personenregister
 - `06-rapporte` Rapporte (inkl. ICS-Export)
@@ -121,7 +124,9 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Admin-Menü `toggleMore` prüft `getComputedStyle` (erster Klick öffnet) und scrollt bei wenig Höhe
 - `10-login-benutzer` Login/Auth (Supabase Auth), Präsenz-Anzeige
 - `11-einstellungen` Einstellungen & Regeln (`S(k)` liest eine Einstellung; Regeltexte `rulesHTML()`, Druck `printRules()`)
-- `12-tourguide` Tourguide / Tagesablauf-Simulation (`tg*`). Auswahl in `tgCompute`: nur rot/orange,
+- `12-tourguide` Tourguide / Tagesablauf-Simulation (`tg*`). Übernahme `tgApply` prüft den ganzen Vorschlag mit aktuellen Daten (`tgApplyProblems`/`tgStopProblem`: Auswahl `tgSelSig`,
+  Planungen der Tage, Besuchstag, Bauferien, Ferien, Doppelplanung in der KW) – bei Problemen nichts übernehmen; Verschieben nur auf zulässige Tage (`tgMayDay`);
+  neue Berechnung macht den alten Vorschlag sofort ungültig, überholte Berechnungen brechen ab (`_tgRun`). Auswahl in `tgCompute`: nur rot/orange,
   «Ort ausschöpfen» (`harvest`, Umkreis `tg_harvest_min`), neue Gegend nur wenn sie ganz
   Platz hat (`mayOpen`), Gleichstand ±`tg_tie_min` → Grösse/★/Fälligkeit
   Ampel gilt am Audit-Tag (`status(e,now)`, `x.urgDay[d]`), keine 2. Fahrt in dieselbe Gegend pro
@@ -205,7 +210,8 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
 - `15-sync` Supabase-Verbindung (`sbFetch`, `sbInit`)
 - `15-sync` Sync (`SB_FIELDS`, `sbPush`, `sbPull`, `sbMergeRemote`, Speicher-Status)
 - `16-admin-protokoll` Admin: Anleitung & SQL, Änderungsprotokoll, Verlauf & Wiederherstellen
-- `17-export-hilfen` Excel-Export, Übersichtstabelle, ICS-Export, Adress-Suche (swisstopo), Formular-Hilfen
+- `17-export-hilfen` Excel-Export, Jahresübersicht `renderXL` (Jahr aus `#xl-year` als ISO-Wochenjahr, 52/53 Wochen; massgebend ist das Datum, alte
+  Audit-Einträge ohne Datum bleiben gespeichert, werden aber keinem Jahr zugeordnet und in der Kopfzeile gezählt), Übersichtstabelle, ICS-Export, Adress-Suche (swisstopo), Formular-Hilfen
 - `18-nutzung-start` Nutzung & Arbeitsablauf, `renderAll()`, Initialisierung (`DOMContentLoaded`)
 - Weitere: `03-planen` (Planen-Modus, Mehrfachplanung, Auswahllisten), `08-menue-dialoge` (Admin-Menü, Druck, Bearbeiten-Fenster `saveEntry`, Anleitung)
 

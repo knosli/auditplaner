@@ -1,0 +1,92 @@
+// Browser-Test (optional, nicht Teil der App): Regressionen aus dem Review von v3.54
+// (Backup-Import, Tourguide-Übernahme/-Verschieben, veralteter Vorschlag, Ferienkollisionen, Jahresübersicht).
+// Voraussetzung: lokaler Webserver im Projektordner (`node tools/dev-server.js 8765`) und Playwright (`require('playwright')`).
+// Aufruf: BASE=http://localhost:8765 node tests/tourguide/review354.test.js   – Ausgabe: ✓ bestanden / ✗ nicht bestanden
+// Nur künstliche Daten; Sync und externe Dienste sind abgeschaltet.
+const {chromium}=require('playwright');
+(async()=>{
+const b=await chromium.launch();
+const ctx=await b.newContext({timezoneId:'Europe/Zurich',locale:'de-CH'});
+const pg=await ctx.newPage();
+const errs=[];pg.on('pageerror',e=>errs.push('PAGEERR '+e.message));
+await pg.route(/^https?:\/\/(?!localhost)/,r=>r.abort());
+await pg.goto((process.env.BASE||'http://localhost:8765')+'/index.html');await pg.waitForTimeout(1500);
+const res=await pg.evaluate(async()=>{
+  const R=[];const ok=(n,c,info)=>R.push([n,!!c,info===undefined?'':info]);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const closeDlg=lbl=>{const x=[...document.querySelectorAll('.ui-dlg button')].find(b=>b.textContent.includes(lbl));if(x)x.click();};
+  sbFetch=async()=>null;sbPush=()=>{};let pushes=0;saveNow=()=>{pushes++;saveLocal();};askAdminPw=async()=>true;
+  hideLoginModal();document.body.classList.add('admin-mode');currentUser='';window._orsKey='';
+  // ---------- 1. Backup-Import ----------
+  data=[{id:1,name:'Alt',dept:'Hochbau Luzern',active:true,rhythm:28,auditHistory:[]}];plans=[{id:5,bsId:1,auditor:'A',date:'2026-12-08'}];saveLocal();
+  const lsBefore=localStorage.getItem(SK);
+  const load=async obj=>{await loadJSON(new File([typeof obj==='string'?obj:JSON.stringify(obj)],'b.json'));await wait(300);};
+  await load({data:[{id:2,name:'Neu'}],plans:'Text statt Liste'});
+  ok('B1 ungültiges Feld: Arbeitsspeicher unverändert',data.length===1&&data[0].name==='Alt'&&plans.length===1);
+  ok('B2 ungültiges Feld: lokale Kopie unverändert, kein Sync',localStorage.getItem(SK)===lsBefore&&pushes===0);
+  ok('B3 Feldname in der Meldung',(document.querySelector('.toast,#toast')?.textContent||'').includes('plans'));
+  await load({data:'Text'});await load({data:[{id:2}],deptMeta:{customDepts:'x'}});await load('{kaputt');
+  ok('B4 weitere ungültige Dateien abgelehnt',data[0].name==='Alt'&&pushes===0);
+  window._orsKey='K';await load({data:[{id:3,name:'Alt-Backup',active:true,auditHistory:[]}],plans:[],auditors:['A']});
+  ok('B5 älteres Backup ohne optionale Felder lädt',data[0].name==='Alt-Backup'&&pushes===1);
+  ok('B6 fehlender Schlüssel setzt Routen-Dienst nicht zurück',window._orsKey==='K');
+  {const oB=window.Blob;let txt='';window.Blob=function(p,o){txt=p.join('');return new oB(p,o);};const oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=()=>{};
+   teamExport();window.Blob=oB;HTMLAnchorElement.prototype.click=oc;ok('B7 Sicherung ohne Routen-Schlüssel',txt.length>0&&!txt.includes('"orsKey"'));}
+  // ---------- 2./3. Tourguide ----------
+  auditors=['Anna A'];auditorMeta={'Anna A':{homeLat:47.05,homeLng:8.30}};ferien=[];ferienWunsch=[];beratPlan=[];rapporte=[];personAudits=[];
+  const KW=dateToKW(today())+1,YR=kwYear(KW),KN=kwNum(KW),mo=kwToDate(KW),di=rpAddDays(mo,1);
+  const mk=(id,name,lat,extra={})=>Object.assign({id,name,dept:'Hochbau Luzern',type:'hb',active:true,rhythm:28,lastAudit:'2020-01-01',auditHistory:[{date:'2020-01-01',kw:1,auditor:'Anna A'}],addr:'x',lat,lng:lat?8.31:null,personalHistory:[{kw:KN,year:YR,count:8}],lastPersonalKW:KN,lastPersonalCount:8},extra);
+  data=[mk(1,'Fix Montag',47.06,{fixVisit:{days:[0],time:'10:00'}}),mk(2,'Normal',47.07),mk(3,'Ohne Punkt',null)];plans=[];
+  openTourguide();document.getElementById('tg-aud').value='Anna A';document.getElementById('tg-kw').value=String(KW);tgUpdateDays();
+  document.querySelectorAll('#tg-days input').forEach(cb=>cb.checked=(+cb.value<=1));
+  const btn=document.getElementById('tg-apply');
+  await tgCompute();
+  const j1=[..._tg.nodeEntry].find(([j,e])=>e.id===1)[0];
+  ok('T1 Besuchstag Montag eingehalten',_tg.sets[0].includes(j1));
+  ok('T2 Auswahl bietet nur zulässige Tage',[...document.querySelectorAll('#tg-result select')].some(s=>[...s.options].map(o=>o.textContent).join('/')==='Mo'));
+  tgMove(j1,1);ok('T3 Verschieben auf unzulässigen Tag abgelehnt',_tg.sets[0].includes(j1)&&!_tg.sets[1].includes(j1));
+  data[0].fixVisit.days=[1];let p=tgApply();await wait(200);
+  ok('T4 geänderter Besuchstag: Meldung',(document.querySelector('.ui-dlg-msg')?.textContent||'').includes('Fix Montag'));closeDlg('Schliessen');await p;
+  ok('T5 keine halbe Tour',plans.length===0);data[0].fixVisit.days=[0];
+  await tgCompute();plans.push({id:99,bsId:2,auditor:'Beat B',date:di});p=tgApply();await wait(200);
+  ok('T6 Doppelplanung erkannt',(document.querySelector('.ui-dlg-msg')?.textContent||'').includes('schon geplant'));closeDlg('Schliessen');await p;ok('T7 nichts übernommen',plans.length===1);
+  plans=[];await tgCompute();await tgApply();ok('T8 gültiger Vorschlag übernommen',plans.length===2);
+  plans=[];await tgCompute();plans.push({id:50,bsId:3,auditor:'Anna A',date:mo});await tgCompute();
+  ok('T9 fehlgeschlagene Neuberechnung: Meldung',/ohne Kartenpunkt/.test(document.getElementById('tg-result').textContent));
+  ok('T10 alter Vorschlag nicht mehr übernehmbar',btn.style.display==='none'&&_tg===null);await tgApply();ok('T11 tgApply ohne Vorschlag: nichts',plans.length===1);
+  plans=[];const a1=tgCompute();document.querySelectorAll('#tg-days input').forEach(cb=>cb.checked=(+cb.value===1));const a2=tgCompute();await Promise.all([a1,a2]);
+  ok('T12 überlappende Berechnungen: nur die jüngste gilt',_tg&&_tg.days.join()==='1'&&_tg.sig===tgSelSig());
+  document.querySelectorAll('#tg-days input').forEach(cb=>cb.checked=(+cb.value<=1));p=tgApply();await wait(200);
+  ok('T13 geänderte Auswahl nach Berechnung erkannt',(document.querySelector('.ui-dlg-msg')?.textContent||'').includes('Auswahl')&&plans.length===0);closeDlg('Schliessen');await p;
+  document.getElementById('tg-bg').style.display='none';
+  // ---------- 4. Ferien ----------
+  auditors=['Anna A','Beat B','Carl C'];setView('aud',document.getElementById('tab-aud'));
+  document.getElementById('fer-year').value='2027';setFerPeriod('T2');
+  const segs=()=>[...document.querySelectorAll('#wf-chart div[title^="Überschneidung"]')].map(d=>d.title);
+  ferien=[{id:1,auditor:'Anna A',von:'2027-06-01',bis:'2027-06-10',label:'Ferien'}];ferienWunsch=[{id:2,auditor:'Beat B',von:'2027-06-10',bis:'2027-06-20',label:'Wunsch'}];renderWunschChart();
+  ok('F1 bewilligt + Wunsch: Kollision nur am gemeinsamen Randtag',segs().length===1&&segs()[0].includes('10.6.2027 – 10.6.2027'),JSON.stringify(segs()));
+  ferien=[];ferienWunsch=[{id:3,auditor:'Anna A',von:'2027-06-01',bis:'2027-06-10'},{id:4,auditor:'Anna A',von:'2027-06-05',bis:'2027-06-15'}];renderWunschChart();
+  ok('F2 zwei Wünsche derselben Person: keine Kollision',segs().length===0);
+  ferien=[{id:1,auditor:'Anna A',von:'2027-06-01',bis:'2027-06-10',label:'Ferien'}];ferienWunsch=[{id:2,auditor:'Beat B',von:'2027-06-08',bis:'2027-06-20',label:'Wunsch'},{id:5,auditor:'Carl C',von:'2027-06-15',bis:'2027-06-16',label:'Wunsch'}];
+  p=confirmWunsch(2);await wait(200);const fm=document.querySelector('.ui-dlg-msg')?.textContent||'';
+  ok('F3 vor Bewilligung: wer fehlt und wer beantragt hat',fm.includes('Anna A: 8.6.2027 – 10.6.2027')&&fm.includes('Carl C')&&ferien.length===1);
+  closeDlg('Bewilligen');await p;ok('F4 nach Bestätigung übernommen',ferien.length===2);
+  ferienWunsch=[{id:9,auditor:'Anna A',von:'2027-06-01',bis:'2027-06-02',label:'<b>X</b> & "Y"'}];renderWunschList();
+  ok('F5 Sonderzeichen als Text',document.getElementById('wf-list').textContent.includes('<b>X</b> & "Y"')&&!document.querySelector('#wf-list b'));
+  // ---------- 5. Jahresübersicht ----------
+  auditors=['Anna A'];auditorMeta={};
+  data=[{id:1,name:'Eins',dept:'Hochbau Luzern',active:true,rhythm:28,auditHistory:[{date:'2025-01-08',kw:2,auditor:'Anna A'},{date:'2026-12-30',kw:53,auditor:'Anna A'},{kw:7,auditor:'Anna A'}]},
+        {id:2,name:'Zwei',dept:'Hochbau Luzern',active:true,rhythm:28,auditHistory:[{date:'2026-01-07',kw:2,auditor:'Anna A'}]}];
+  plans=[{id:7,bsId:2,auditor:'Anna A',date:'2027-01-06'}];
+  setView('xl',document.getElementById('tab-aud'));const sel=document.getElementById('xl-year');
+  const xl=y=>{sel.value=String(y);renderXL();const head=[...document.querySelectorAll('#xl-head th')].slice(4).map(t=>t.textContent);
+    return{head,title:document.getElementById('xl-yr-lbl').textContent,rows:[...document.querySelectorAll('#xl-body tr')].filter(r=>r.children.length>5).map(r=>[...r.children].slice(4).map((td,i)=>td.textContent?head[i]+':'+td.textContent:'').filter(Boolean))};};
+  const AA=audCode('Anna A');
+  let x=xl(2025);ok('X1 2025: Titel und nur das Audit von 2025',x.title==='2025'&&JSON.stringify(x.rows)===JSON.stringify([['2:'+AA],[]]),JSON.stringify(x.rows));
+  x=xl(2026);ok('X2 2026: 53 Wochen, KW 53 am Jahreswechsel, KW 2/2025 nicht in 2026',x.head.length===53&&JSON.stringify(x.rows)===JSON.stringify([['53:'+AA],['2:'+AA]]),JSON.stringify(x.rows));
+  x=xl(2027);ok('X3 2027: Planung KW 1/2027',JSON.stringify(x.rows)===JSON.stringify([[],['1:'+AA+'*']]),JSON.stringify(x.rows));
+  return R;
+});
+for(const r of res)console.log((r[1]?'✓ ':'✗ ')+r[0]+(r[2]?'  '+r[2]:''));
+console.log('Seitenfehler:',errs);
+await b.close();})();

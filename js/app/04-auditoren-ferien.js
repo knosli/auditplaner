@@ -153,8 +153,21 @@ async function editWunsch(id){
 // Balken in der Übersicht angeklickt
 function ferBarClick(id,isWish){if(isWish)editWunsch(id);else if(ferIsAdmin())editFerien(id);}
 // Admin bestätigt einen Wunsch -> wird zum echten Ferien-Eintrag, Wunsch verschwindet aus der Liste
-function confirmWunsch(id){
+// Wer fehlt im Zeitraum von..bis bereits (bewilligte Ferien) und wer hat dort Ferien beantragt (Wünsche)? Ohne Person «ohne».
+function ferAbsencesIn(von,bis,ohne,ohneWunschId){
+  const ov=x=>x.von<=bis&&x.bis>=von;
+  return{fix:ferien.filter(f=>ov(f)&&f.auditor!==ohne),wish:ferienWunsch.filter(w=>ov(w)&&w.id!==ohneWunschId&&w.auditor!==ohne)};
+}
+async function confirmWunsch(id){
   const w=ferienWunsch.find(x=>x.id===id);if(!w)return;
+  // Vor der Bewilligung zeigen, wer im Zeitraum schon fehlt bzw. Ferien beantragt hat – entscheiden tut der Bewilligende
+  {const a=ferAbsencesIn(w.von,w.bis,w.auditor,w.id),NL=String.fromCharCode(10),line=x=>'• '+x.auditor+': '+fd(x.von<w.von?w.von:x.von)+' – '+fd(x.bis>w.bis?w.bis:x.bis)+(x.label?' ('+x.label+')':'');
+   const msg='Wunsch von '+w.auditor+' bewilligen: '+fd(w.von)+' – '+fd(w.bis)+NL+NL
+     +(a.fix.length?'Bereits bewilligt abwesend:'+NL+a.fix.map(line).join(NL):'Im Zeitraum fehlt sonst niemand (bewilligte Ferien).')
+     +(a.wish.length?NL+NL+'Ebenfalls beantragt:'+NL+a.wish.map(line).join(NL):'')
+     +NL+NL+'In Ferien übernehmen?';
+   if(!await uiDialog({msg,ok:'✓ Bewilligen',cancel:'Abbrechen'}))return;
+   if(!ferienWunsch.some(x=>x.id===id))return;}
   ferien.push({id:Date.now(),auditor:w.auditor,von:w.von,bis:w.bis,label:w.label==='Wunsch'?'Ferien':w.label});
   ferienWunsch=ferienWunsch.filter(x=>x.id!==id);
   log('Ferien bestätigt ✓ (Wunsch)',w.auditor,'#10B981','');
@@ -166,11 +179,11 @@ function renderWunschList(){
   const isAdmin=document.body.classList.contains('admin-mode');
   if(!ferienWunsch.length){el.innerHTML='<div style="font-size:11px;color:var(--tx3);padding:6px">Noch keine Wunschferien erfasst.</div>';return;}
   el.innerHTML=ferienWunsch.slice().sort((a,b)=>a.von.localeCompare(b.von)).map(w=>{
-    const c=aC(w.auditor),ini=w.auditor.split(' ').map(x=>x[0]).join('');
+    const c=aC(w.auditor),ini=escH(w.auditor.split(' ').map(x=>x[0]).join(''));
     const canDelete=isAdmin||w.auditor===currentUser;
     return`<div class="fi">
       <div class="fiav" style="background:${c}">${ini}</div>
-      <div class="fiinfo">${w.auditor} – ${w.label}<div class="fid">${fd(w.von)} – ${fd(w.bis)}</div></div>
+      <div class="fiinfo">${escH(w.auditor)} – ${escH(w.label)}<div class="fid">${fd(w.von)} – ${fd(w.bis)}</div></div>
       ${isAdmin?`<button onclick="confirmWunsch(${w.id})" title="Bestätigen und in echte Ferien übernehmen" style="border:none;background:#10B981;color:#fff;border-radius:6px;padding:5px 9px;font-size:11px;cursor:pointer;margin-right:4px;white-space:nowrap">✓ Bestätigen</button>`:''}
       ${canDelete?`<button class="fidel" onclick="editWunsch(${w.id})" title="Bearbeiten" style="color:var(--blue)"><i class="ti ti-pencil"></i></button><button class="fidel" onclick="rmWunschFerien(${w.id})" title="Löschen"><i class="ti ti-trash"></i></button>`:''}
     </div>`;
@@ -232,24 +245,26 @@ function ferGanttHTML(entries,isWish){
       }
     }
   }
-  const dayCounts=new Array(nDays).fill(0);
+  // Abwesende Personen pro Tag (bewilligte Ferien + Wünsche, jede Person höchstens einmal pro Tag)
+  const dayPeople=Array.from({length:nDays},()=>new Set());
+  if(isWish)[...ferien,...ferienWunsch].forEach(f=>{if(!f||!f.von||!f.bis)return;
+    const s=Math.max(0,idx(ferLocalDate(f.von))),e=Math.min(nDays-1,idx(ferLocalDate(f.bis)));for(let i=s;i<=e;i++)dayPeople[i].add(f.auditor);});
   const rows=auditors.map(a=>{
-    const col=aC(a),ini=a.split(' ').map(w=>w[0]).join('');
+    const col=aC(a),ini=escH(a.split(' ').map(w=>w[0]).join(''));
     const bars=entries.filter(f=>f.auditor===a).map(f=>{
       const s=Math.max(0,idx(ferLocalDate(f.von))),e=Math.min(nDays-1,idx(ferLocalDate(f.bis)));
       if(s>e)return'';
-      if(isWish)for(let i=s;i<=e;i++)dayCounts[i]++;
       const len=e-s+1; // inklusive Enddatum -> einzelne Tage werden korrekt als 1 Tag dargestellt
       const bg=isWish?`repeating-linear-gradient(45deg,${col}cc,${col}cc 4px,${col}55 4px,${col}55 8px)`:col;
       const border=isWish?`1.5px dashed ${col}`:'none';
-      const txt=zoom?`<span style="padding:0 4px;font-size:10px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.label||''}</span>`:'';
+      const txt=zoom?`<span style="padding:0 4px;font-size:10px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escH(f.label||'')}</span>`:'';
       const canEdit=isWish?(ferIsAdmin()||a===currentUser):ferIsAdmin();
-      return`<div ${canEdit?`onclick="ferBarClick(${f.id},${isWish})" `:''}title="${a} – ${f.label||''}: ${fd(f.von)} – ${fd(f.bis)} (${len} Tag${len>1?'e':''})${canEdit?' · antippen zum Bearbeiten':''}" style="${canEdit?'cursor:pointer;':''}position:absolute;left:${pct(s)}%;width:max(${pct(len)}%,4px);top:3px;bottom:3px;background:${bg};border:${border};border-radius:4px;z-index:2;display:flex;align-items:center;overflow:hidden;box-sizing:border-box">${txt}</div>`;
+      return`<div ${canEdit?`onclick="ferBarClick(${f.id},${isWish})" `:''}title="${escH(a)} – ${escH(f.label||'')}: ${fd(f.von)} – ${fd(f.bis)} (${len} Tag${len>1?'e':''})${canEdit?' · antippen zum Bearbeiten':''}" style="${canEdit?'cursor:pointer;':''}position:absolute;left:${pct(s)}%;width:max(${pct(len)}%,4px);top:3px;bottom:3px;background:${bg};border:${border};border-radius:4px;z-index:2;display:flex;align-items:center;overflow:hidden;box-sizing:border-box">${txt}</div>`;
     }).join('');
     return`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-      <div style="width:120px;flex-shrink:0;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--tx)" title="${a}">
+      <div style="width:120px;flex-shrink:0;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--tx)" title="${escH(a)}">
         <span style="width:22px;height:22px;border-radius:50%;background:${col};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0">${ini}</span>
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.split(' ')[0]}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(a.split(' ')[0])}</span>
       </div>
       <div style="flex:1;height:${rowH}px;background:var(--sf2);border-radius:4px;position:relative;overflow:hidden">${grid}${bars}</div>
     </div>`;
@@ -257,14 +272,17 @@ function ferGanttHTML(entries,isWish){
   // Heute-Markierung (nur wenn im gewählten Zeitraum)
   const tI=idx(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()));
   const todayMark=(tI>=0&&tI<nDays)?`<div style="position:absolute;left:calc(128px + (100% - 128px) * ${(tI+0.5)/nDays});top:0;bottom:0;width:2px;background:#EF4444;opacity:.7;pointer-events:none;z-index:3" title="Heute"></div>`:'';
-  // Überlappungsstreifen (nur Wunschferien): ab 2 Personen gleichzeitig rot
+  // Überlappungsstreifen (nur Wunschferien): rot, wo ab wf_overlap VERSCHIEDENE Personen gleichzeitig fehlen
+  // (bewilligte Ferien zählen mit; mehrere Wünsche derselben Person zählen einmal). Nur Tage, an denen ein Wunsch beteiligt ist.
   let overlap='';
   if(isWish){
-    let seg=-1,segs='';
+    let seg=-1,segs='';const wishDay=new Array(nDays).fill(false);
+    ferienWunsch.forEach(f=>{if(!f||!f.von||!f.bis)return;const s=Math.max(0,idx(ferLocalDate(f.von))),e=Math.min(nDays-1,idx(ferLocalDate(f.bis)));for(let i=s;i<=e;i++)wishDay[i]=true;});
+    const key=i=>[...dayPeople[i]].sort().join(', ');
     for(let i=0;i<=nDays;i++){
-      const hit=i<nDays&&dayCounts[i]>=S('wf_overlap');
+      const hit=i<nDays&&wishDay[i]&&dayPeople[i].size>=S('wf_overlap');
+      if(seg>=0&&(!hit||key(i)!==key(seg))){segs+=`<div title="Überschneidung: ${fd(ferISO(new Date(yr,m0,1+seg)))} – ${fd(ferISO(new Date(yr,m0,i)))} · ${escH(key(seg))}" style="position:absolute;left:${pct(seg)}%;width:max(${pct(i-seg)}%,3px);top:0;bottom:0;background:#EF4444"></div>`;seg=-1;}
       if(hit&&seg<0)seg=i;
-      if(!hit&&seg>=0){segs+=`<div title="Überschneidung: ${fd(ferISO(new Date(yr,m0,1+seg)))} – ${fd(ferISO(new Date(yr,m0,i)))}" style="position:absolute;left:${pct(seg)}%;width:max(${pct(i-seg)}%,3px);top:0;bottom:0;background:#EF4444"></div>`;seg=-1;}
     }
     overlap=`<div style="display:flex;align-items:center;gap:8px;margin-top:6px">
       <div style="width:120px;flex-shrink:0;font-size:10px;font-weight:600;color:#EF4444">⚠ Überschneidung</div>
@@ -287,6 +305,6 @@ function renderFerChart(){
 function renderFerList(){
   const admin=ferIsAdmin();
   const hint=document.getElementById('fer-fix-hint');if(hint)hint.style.display=admin?'none':'';
-  document.getElementById('fer-list').innerHTML=ferien.length?ferien.slice().sort((a,b)=>a.von.localeCompare(b.von)).map(f=>{const c=aC(f.auditor),ini=f.auditor.split(' ').map(w=>w[0]).join('');
-    return`<div class="fi"><div class="fiav" style="background:${c}">${ini}</div><div class="fiinfo">${f.auditor} – ${f.label}<div class="fid">${fd(f.von)} – ${fd(f.bis)}</div></div>${admin?`<button class="fidel" onclick="editFerien(${f.id})" title="Bearbeiten" style="color:var(--blue)"><i class="ti ti-pencil"></i></button><button class="fidel" onclick="rmFerien(${f.id})" title="Löschen"><i class="ti ti-trash"></i></button>`:''}</div>`;}).join(''):'<div style="font-size:11px;color:var(--tx3);padding:6px">Noch keine Ferien.</div>';
+  document.getElementById('fer-list').innerHTML=ferien.length?ferien.slice().sort((a,b)=>a.von.localeCompare(b.von)).map(f=>{const c=aC(f.auditor),ini=escH(f.auditor.split(' ').map(w=>w[0]).join(''));
+    return`<div class="fi"><div class="fiav" style="background:${c}">${ini}</div><div class="fiinfo">${escH(f.auditor)} – ${escH(f.label)}<div class="fid">${fd(f.von)} – ${fd(f.bis)}</div></div>${admin?`<button class="fidel" onclick="editFerien(${f.id})" title="Bearbeiten" style="color:var(--blue)"><i class="ti ti-pencil"></i></button><button class="fidel" onclick="rmFerien(${f.id})" title="Löschen"><i class="ti ti-trash"></i></button>`:''}</div>`;}).join(''):'<div style="font-size:11px;color:var(--tx3);padding:6px">Noch keine Ferien.</div>';
 }

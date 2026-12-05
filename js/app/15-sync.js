@@ -277,7 +277,7 @@ function sbMergeRemote(row){
   if(resume)showToast('☁ Nicht gespeicherte Änderungen von diesem Gerät werden jetzt gespeichert',4000);
   if(lostCopy)setTimeout(async()=>{
     if(await uiDialog({msg:'⚠ Auf diesem Gerät gab es Änderungen, die noch nicht gespeichert waren. Inzwischen hat jemand anderes gespeichert, darum gilt jetzt der Server-Stand.\n\nDeine lokale Kopie kannst du als Datei sichern und Einzelnes daraus nachtragen.',ok:'Lokale Kopie herunterladen',cancel:'Verwerfen'}))
-      dlJSON({...lostCopy,savedAt:new Date().toISOString(),type:'team',v:2},'anliker_lokal_ungesichert_'+today()+'.json');
+      dlJSON({...backupVals(lostCopy),savedAt:new Date().toISOString(),type:'team',v:2},'anliker_lokal_ungesichert_'+today()+'.json');
   },800);
 }
 

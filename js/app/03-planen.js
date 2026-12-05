@@ -212,6 +212,9 @@ function getAvailableYears(){
   const curYr=new Date().getFullYear();
   years.add(curYr);
   data.forEach(e=>(e.auditHistory||[]).forEach(h=>{if(h.date)years.add(parseInt(h.date.slice(0,4)));} ));
+  // Jahresübersicht rechnet in ISO-Wochenjahren: auch Jahre von Planungen und das ISO-Jahr von Audits am Jahreswechsel anbieten
+  data.forEach(e=>(e.auditHistory||[]).forEach(h=>{if(h.date)years.add(isoYear(h.date));}));
+  plans.forEach(p=>{if(p.date)years.add(isoYear(p.date));});
   return [...years].sort((a,b)=>b-a);
 }
 

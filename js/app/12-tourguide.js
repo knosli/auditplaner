@@ -243,16 +243,21 @@ function tgPlanDay(d,bsNodes){
   }
   const res={items,sim:cur};R.cache.set(key,res);return res;
 }
-let _tg=null,_tgCalc=null;
+let _tg=null,_tgCalc=null,_tgRun=0;   // _tgRun: Zähler der Berechnungen – nur die jüngste darf ihr Ergebnis zeigen
+// Auswahl im Tourguide-Fenster als Text (Auditor|KW|Tage) – ein Vorschlag gilt nur für genau diese Auswahl
+function tgSelSig(){return[document.getElementById('tg-aud').value,document.getElementById('tg-kw').value,[...document.querySelectorAll('#tg-days input:checked')].map(x=>x.value).join(',')].join('|');}
 async function tgCompute(){
   const aud=document.getElementById('tg-aud').value;
   const kw=+document.getElementById('tg-kw').value;
   const days=[...document.querySelectorAll('#tg-days input:checked')].map(x=>+x.value);
   if(!aud){showToast('Auditor wählen');return;}
   if(!days.length){showToast('Mindestens einen Tag wählen');return;}
+  // Alter Vorschlag gilt ab jetzt nicht mehr (auch wenn diese Berechnung scheitert); überholte Berechnungen brechen ab
+  const run=++_tgRun,sig=tgSelSig(),stale=()=>run!==_tgRun;
+  _tg=null;document.getElementById('tg-apply').style.display='none';
   const box=document.getElementById('tg-result');
   box.innerHTML='<div style="padding:20px;text-align:center;color:var(--tx2);font-size:13px">🧭 Tourguide rechnet Fahrzeiten und Tagesabläufe…</div>';
-  const home=await tgHomeFor(aud);
+  const home=await tgHomeFor(aud);if(stale())return;
   if(!home){box.innerHTML='<div style="padding:14px;color:#B45309;font-size:12px">⚠ Keine Startadresse für '+escH(aud)+'. Bitte in «Auditoren verwalten» hinterlegen.</div>';return;}
   const ks=kwToDate(kw);const dayDates=days.map(di=>rpAddDays(ks,di));
   const ownPlans=dayDates.map(ds=>plans.filter(p=>p.date===ds&&p.auditor===aud));
@@ -268,7 +273,7 @@ async function tgCompute(){
   }
   const fixedPlans=ownPlans.map(list=>list.map(p=>data.find(x=>x.id===p.bsId)).filter(Boolean));
   const events=dayDates.map(ds=>tgDayEvents(aud,ds));
-  await tgGeocodeEvents(events.flat());
+  await tgGeocodeEvents(events.flat());if(stale())return;
   // Termine mit ausdrücklichem Ort (Adresse, Baustelle) müssen einen Kartenpunkt haben; reine Zeit-Termine (ohne Ort) sind erlaubt
   const missingEvents=events.flat().filter(ev=>ev.geo&&!geoOK(ev));
   if(missingEvents.length){
@@ -285,7 +290,8 @@ async function tgCompute(){
   const cap=Math.max(0,59-1-fixedAll.length-evPts.length);
   const pool=cands.slice(0,cap),unprocessed=cands.slice(cap);
   const pts=[home,...fixedAll.map(e=>({lat:e.lat,lng:e.lng})),...pool.map(x=>({lat:x.e.lat,lng:x.e.lng})),...evPts.map(ev=>({lat:ev.lat,lng:ev.lng}))];
-  let mx;try{mx=await getDurationMatrix(pts);}catch(ex){console.error(ex);box.innerHTML='<div style="padding:14px;color:#B45309;font-size:12px">⚠ Fahrzeiten konnten nicht berechnet werden: '+escH(ex.message||'Unbekannter Fehler')+'. Bitte Kartenpunkte der Baustellen prüfen.</div>';return;}
+  let mx;try{mx=await getDurationMatrix(pts);}catch(ex){if(stale())return;console.error(ex);box.innerHTML='<div style="padding:14px;color:#B45309;font-size:12px">⚠ Fahrzeiten konnten nicht berechnet werden: '+escH(ex.message||'Unbekannter Fehler')+'. Bitte Kartenpunkte der Baustellen prüfen.</div>';return;}
+  if(stale())return;
   const{D,src,why}=mx;
   const idxFixed=new Map(fixedAll.map((e,i)=>[e.id,i+1]));
   const idxPool=pool.map((_,i)=>i+1+fixedAll.length);
@@ -401,7 +407,7 @@ async function tgCompute(){
       for(const j of sets[a]){if(evals>=MAX_EVALS)break;if(fixedSet.has(j)||!mayMove(j,a,b))continue;const s2=sets.slice();s2[a]=sets[a].filter(x=>x!==j);s2[b]=sets[b].concat(j);const v=costE(s2);if(v<cur-1){sets=s2;cur=v;imp=true;break;}}
       if(!imp)for(const j of sets[a]){if(fixedSet.has(j)||imp||!mayMove(j,a,b))continue;for(const k of sets[b]){if(evals>=MAX_EVALS)break;if(fixedSet.has(k)||!mayMove(k,b,a))continue;
         const s2=sets.slice();s2[a]=sets[a].map(x=>x===j?k:x);s2[b]=sets[b].map(x=>x===k?j:x);const v=costE(s2);if(v<cur-1){sets=s2;cur=v;imp=true;break;}}}}}
-  _tg={aud,kw,days,dayDates,src,why,sets,fixedIds:fixedSet,removed:new Set(),remaining:skipped,noPers,noGeo,bfList,provIds,home,
+  _tg={sig,aud,kw,days,dayDates,src,why,sets,fixedIds:fixedSet,removed:new Set(),remaining:skipped,noPers,noGeo,bfList,provIds,home,
     leftPool:pool.map((x,i)=>({x,j:idxPool[i]})).filter(o=>remaining.has(pool.indexOf(o.x))),
     unprocessed,orphans,urgOf:new Map(pool.map((x,i)=>[idxPool[i],x.urgDay])),
     nodeEntry:new Map([...fixedAll.map(e=>[idxFixed.get(e.id),e]),...pool.map((x,i)=>[idxPool[i],x.e])]),prefOf:new Map(pool.map((x,i)=>[idxPool[i],x.isPref]))};
@@ -446,7 +452,7 @@ function tgRender(){
           <span style="flex:1;min-width:0">${bsLabel(e)}${R.prefOf.get(j)?' <span style="color:#10B981" title="Bevorzugt (Abteilung oder Hauptregion)">★</span>':''}${fixed?' <span style="font-size:10px;color:#6366F1">(bereits geplant)</span>':''}${s==='new'?' <span style="font-size:10px;color:#7C3AED" title="Noch nie auditiert – wird vorgeschlagen, sobald Personal da ist">(neu)</span>':''}${ud===2&&!fixed?' <span style="font-size:10px;color:#A16207" title="Bald fällig – mitgenommen, weil du ohnehin in der Gegend bist (spart eine 2. Fahrt)">(gelb, liegt am Weg)</span>':''}${C.fixT&&C.fixT.has(j)&&fvTime(e)!==C.fixT.get(j)?` <span style="font-size:10px;color:${sc.late>0.5?'#DC2626':'#0369A1'}" title="Geplanter Termin mit Uhrzeit">(Termin ${tgHM(C.fixT.get(j))}${sc.late>0.5?', '+Math.round(sc.late)+' min zu spät':''})</span>`:''}${fvTime(e)!=null&&!(C.fixT&&C.fixT.has(j)&&fvTime(e)!==C.fixT.get(j))?` <span style="font-size:10px;color:${sc.late>0.5?'#DC2626':'#0369A1'}" title="Fester Besuchstermin ${fvLabel(e)}">(fix ${tgHM(fvTime(e))}${sc.late>0.5?', '+Math.round(sc.late)+' min zu spät':''}${fvDayOK(e,C.days[d].ds)?'':', falscher Tag'})</span>`:''}</span>
           ${tgPersTag(e)}
           ${sc.joint?`<span style="font-size:10px;color:#0369A1;white-space:nowrap" title="Gleicher Ort wie die Einheit davor: ein gemeinsamer Rundgang, Dauer nach den Personen aller Einheiten zusammen. Nachbearbeitung zählt pro Einheit.">🔗 ${Math.round(sc.end-sc.start)>0?'+'+Math.round(sc.end-sc.start)+' min':'im selben Rundgang'}</span>`:''}<span style="font-size:10px;color:var(--tx3);white-space:nowrap;${sc.joint?'display:none':''}"${sc.short>0.5?` title="${Math.round(sc.short)} min kürzer, damit es vor der Pause fertig ist"`:''}>${sc.short>0.5?`${Math.round(C.dur.get(j)-sc.short)} <span style="color:#B45309">(−${Math.round(sc.short)})</span>`:C.dur.get(j)} min${e.zeitbedarf?' fix':''}</span>
-          ${fixed?'':`<select onchange="tgMove(${j},+this.value)" style="font-size:10px;padding:1px 3px;border:1px solid var(--bd);border-radius:4px;background:var(--sf);color:var(--tx2)">${R.days.map((di,dd)=>`<option value="${dd}"${dd===d?' selected':''}>${names[di]}</option>`).join('')}</select>
+          ${fixed?'':`<select onchange="tgMove(${j},+this.value)" style="font-size:10px;padding:1px 3px;border:1px solid var(--bd);border-radius:4px;background:var(--sf);color:var(--tx2)">${R.days.map((di,dd)=>dd===d||tgMayDay(j,dd)?`<option value="${dd}"${dd===d?' selected':''}>${names[di]}</option>`:'').join('')}</select>
           <button onclick="tgToggle(${j})" title="Entfernen" style="background:none;border:none;cursor:pointer;font-size:12px;color:#EF4444">✕</button>`}
         </div>`;}).join('')+(sim.lunch>0&&sim.lunchAt===P.items.length&&P.items.length?tgLunchRow(sim.lunchStart):'')||`<div style="font-size:11px;color:var(--tx3);padding:4px 0">${R.remaining.length?'Nichts eingeplant – die übrigen Baustellen passen zeitlich besser auf andere Tage.':'Tag bleibt frei – keine weiteren fälligen Baustellen. Die übrigen Tage sind so effizienter (weniger Anfahrten).'}</div>`}
       ${leftHtml}
@@ -529,16 +535,58 @@ function tgPersTag(e){
   return`<span title="Personal laut Einsatzliste KW ${kwShow}" style="font-size:10px;color:var(--tx2);white-space:nowrap;font-weight:600">👷 ${n} <span style="font-weight:400;color:var(--tx3)">(KW ${kwShow})</span></span>${few?` <span title="Nur ${n} Person(en) eingeteilt – kleine Trupps sind öfter nicht vor Ort" style="font-size:10px;color:#B45309;white-space:nowrap;font-weight:600">📞 wenig Personal – vorher anrufen</span>`:''}`;
 }
 function tgLunchRow(at){const ls=at??S('tg_lunch_start')*60;return`<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:12px;border-top:1px solid var(--bd);color:var(--tx3)"><span style="font-size:10px;width:74px;flex-shrink:0;font-variant-numeric:tabular-nums">${tgHM(ls)}–${tgHM(ls+S('tg_lunch_dur'))}</span><span style="flex:1">🍽 Mittagspause</span></div>`;}
-function tgMove(j,toD){const R=_tg;R.sets=R.sets.map(s=>s.filter(x=>x!==j));R.sets[toD].push(j);tgRender();}
+// Darf der Vorschlags-Stopp j auf Tag d? (Ampel/Besuchstag/Bauferien laut Berechnung und aktuelle Prüfung)
+function tgMayDay(j,d){const R=_tg;if(!R)return false;const u=(R.urgOf.get(j)||[])[d];if(u==null)return false;const e=R.nodeEntry.get(j);return!tgStopProblem(R,e,R.dayDates[d]);}
+// Grund, warum Baustelle e am Tag ds (jetzt) nicht neu eingeplant werden darf – '' = in Ordnung. Liest die aktuellen Daten.
+function tgStopProblem(R,e0,ds){
+  const e=e0&&data.find(x=>x.id===e0.id);
+  if(!e)return'Baustelle gelöscht';
+  if(!e.active)return'inaktiv';
+  if(e.noAudit)return'«Kein Audit»';
+  if(e.paused&&!pauseOverAt(e,ds))return'pausiert';
+  if(!fvDayOK(e,ds))return'fester Besuchstag: '+fvLabel(e);
+  const bf=bauferienAt(e,ds);if(bf)return'Bauferien '+bf.dept;
+  if(distIsFerien(R.aud,ds))return R.aud+' hat Ferien';
+  const ks=kwToDate(R.kw),ke=kwToDate(R.kw+1);
+  const other=plans.find(p=>p.bsId===e.id&&p.date>=ks&&p.date<ke);
+  if(other)return'diese Woche schon geplant ('+(other.auditor||'?')+', '+fd(other.date)+')';
+  return'';
+}
+function tgMove(j,toD){const R=_tg;if(!tgMayDay(j,toD)){showToast('⚠ An diesem Tag nicht möglich: '+(tgStopProblem(R,R.nodeEntry.get(j),R.dayDates[toD])||'Baustelle ist dort nicht fällig'),4000);tgRender();return;}R.sets=R.sets.map(s=>s.filter(x=>x!==j));R.sets[toD].push(j);tgRender();}
 function tgToggle(j){const R=_tg;if(R.removed.has(j))R.removed.delete(j);else R.removed.add(j);tgRender();}
-function tgApply(){
-  const R=_tg;if(!R)return;let n=0;
+// Ganzer Vorschlag noch gültig? Liste der Probleme (leer = alles in Ordnung). Prüft mit den AKTUELLEN Daten:
+// Auswahl im Fenster, bereits geplante Baustellen der Tage, Besuchstage, Bauferien, Ferien, Doppelplanung.
+function tgApplyProblems(R){
+  if(R.sig!==tgSelSig())return['Auswahl (Auditor, Woche oder Tage) wurde seit der Berechnung geändert'];
+  const out=[];
+  R.dayDates.forEach((ds,d)=>{
+    const nowIds=plans.filter(p=>p.date===ds&&p.auditor===R.aud).map(p=>p.bsId).sort().join(',');
+    const thenIds=R.sets[d].filter(j=>R.fixedIds.has(j)).map(j=>(R.nodeEntry.get(j)||{}).id).sort().join(',');
+    if(nowIds!==thenIds)out.push(fd(ds)+': Planungen haben sich seit der Berechnung geändert');
+  });
   R.sets.forEach((set,d)=>set.forEach(j=>{
     if(R.fixedIds.has(j)||R.removed.has(j))return;
-    const e=R.nodeEntry.get(j),ds=_tgCalc.days[d].ds;
-    if(plans.some(p=>p.bsId===e.id&&p.date===ds))return;
+    const e=R.nodeEntry.get(j),ds=R.dayDates[d];
+    if((R.urgOf.get(j)||[])[d]==null){out.push((e?e.name:'?')+' ('+fd(ds)+'): an diesem Tag nicht vorgesehen');return;}
+    const pr=tgStopProblem(R,e,ds);if(pr)out.push((e?e.name:'?')+' ('+fd(ds)+'): '+pr);
+  }));
+  return out;
+}
+async function tgApply(){
+  const R=_tg;if(!R)return;let n=0;
+  const probs=tgApplyProblems(R);
+  if(probs.length){
+    // Nichts übernehmen (keine halbe Tour): neu berechnen lassen
+    const NL='\n';
+    if(await uiDialog({msg:'⚠ Der Vorschlag ist nicht mehr gültig und wurde nicht übernommen:'+NL+NL+'• '+probs.slice(0,8).join(NL+'• ')+(probs.length>8?NL+'• … und '+(probs.length-8)+' weitere':'')+NL+NL+'Bitte neu berechnen.',ok:'Neu berechnen',cancel:'Schliessen'}))tgCompute();
+    return;
+  }
+  R.sets.forEach((set,d)=>set.forEach(j=>{
+    if(R.fixedIds.has(j)||R.removed.has(j))return;
+    const e=R.nodeEntry.get(j),ds=R.dayDates[d];
     plans.push({bsId:e.id,auditor:R.aud,date:ds,id:Date.now()+Math.random()});n++;usageWF('plan:tg','',ds);
   }));
+  _tg=null;
   plans.sort((a,b)=>a.date.localeCompare(b.date));
   saveNow();renderAll();if(curView==='cal')renderKW();
   document.getElementById('tg-bg').style.display='none';
