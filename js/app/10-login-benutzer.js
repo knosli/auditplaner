@@ -164,10 +164,16 @@ async function doChangePw(){
 
 async function doLogout(){
   if(!await askConfirm('Wirklich abmelden?',{ok:'Abmelden'}))return;
-  if(sbConnected&&(saveT||sbHasPending()||sbSync.state==='error')){
-    saveNow();
-    await new Promise(r=>setTimeout(r,1500));
-    if(sbHasPending()&&!await askConfirm('Einige Änderungen konnten noch nicht gespeichert werden. Beim Abmelden gehen sie verloren. Trotzdem abmelden?',{ok:'Trotzdem abmelden',danger:true}))return;
+  // Auch OHNE Verbindung prüfen: lokale, noch nicht bestätigte Änderungen (Merker anliker_sb_sync bzw. Speichern läuft)
+  const offlinePending=!sbConnected&&(!!saveT||!!(sbSyncInfo()||{}).pending);
+  if(offlinePending||(sbConnected&&(saveT||sbHasPending()||sbSync.state==='error'))){
+    if(sbConnected){saveNow();await new Promise(r=>setTimeout(r,1500));}else if(saveT){clearTimeout(saveT);saveT=null;saveLocal();}
+    if(offlinePending||sbHasPending()){
+      // Rettung: Sicherungsdatei anbieten, bevor die lokale Kopie beim Abmelden gelöscht wird
+      const r=await uiDialog({msg:'Einige Änderungen sind noch nicht im Team gespeichert (keine Verbindung?). Beim Abmelden werden sie von diesem Gerät gelöscht.'+String.fromCharCode(10,10)+'Tipp: Erst eine Sicherungsdatei herunterladen und dem Admin geben, oder angemeldet bleiben, bis die Verbindung wieder da ist.',ok:'Trotzdem abmelden',cancel:'Angemeldet bleiben',extra:'💾 Sicherungsdatei',danger:true});
+      if(r==='extra'){sbRescueDownload();return;}
+      if(!r)return;
+    }
   }
   const onlyLocal=sbMissingText();
   if(onlyLocal&&!await askConfirm(`Achtung: In der Datenbank fehlen Spalten. Diese Daten liegen nur auf diesem Gerät und werden beim Abmelden gelöscht:

@@ -20,8 +20,8 @@ const res=await pg.evaluate(async()=>{
   const bs=node=>({t:'bs',node}),ev=(o)=>({t:'ev',ev:Object.assign({node:null,dur:60,time:null},o)});
   // T2: Audit endet 11:40, 60 min Fahrt, Rapport fix 12:40
   {const D=mk(3,(i,j)=>(i&&j&&i!==j)?60:(i+j===1?0:60));D[0][1]=0;D[1][0]=0;
-   // Start 7:00 bei Knoten 1 (Fahrzeit 0) -> Audit 1 hat 'Dauer' bis 11:40; Rapport = Knoten 2, 60 min entfernt
-   calc(D,[[1,4*60+40]],[]);
+   // Start Tagesbeginn bei Knoten 1 (Fahrzeit 0) -> Audit 1 hat 'Dauer' bis 11:40; Rapport = Knoten 2, 60 min entfernt
+   calc(D,[[1,11*60+40-S('tg_day_start')*60]],[]);   // endet 11:40, egal welcher Tagesbeginn
    const e2={t:'ev',ev:{node:2,dur:60,time:12*60+40}};
    const r=tgSim([bs(1),e2]);
    ok('T2 Fixtermin pünktlich trotz Mittag',r.sched[1].late<0.5&&Math.abs(r.sched[1].start-(12*60+40))<0.6,JSON.stringify({start:r.sched[1].start,late:r.sched[1].late,lc:r.lunchConflict}));

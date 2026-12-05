@@ -160,8 +160,17 @@ function saveLocal(){
     localStorage.setItem('anliker_dept_meta',JSON.stringify(deptMeta));
     localStorage.setItem('anliker_ors_key',window._orsKey||'');
     localStorage.setItem('anliker_audit_target',String(window._auditTarget||0));
-  }catch(e){}
+    if(sbLocalErr){sbLocalErr=null;renderSyncState();}
+  }catch(e){
+    // z.B. Browser-Speicher voll: nicht still schlucken – sichtbar machen (Anzeige oben, einmal ein Hinweis)
+    const first=!sbLocalErr;sbLocalErr=String(e&&e.name==='QuotaExceededError'?'Browser-Speicher voll':(e&&e.message)||e);
+    console.warn('saveLocal:',e);renderSyncState();
+    if(first)showToast('⚠ Auf diesem Gerät konnte nicht gesichert werden ('+sbLocalErr+'). Anzeige oben antippen für eine Sicherungsdatei.',7000);
+  }
 }
+let sbLocalErr=null;   // letzter Fehler beim Sichern im Browser (null = in Ordnung)
+// Sicherungsdatei der eigenen, lokalen Arbeit (z.B. wenn weder Gerät noch Team gespeichert haben)
+function sbRescueDownload(){dlJSON({...backupVals(sbCollect()),tlog,savedAt:new Date().toISOString(),type:'team',v:2,note:'Lokale Kopie (noch nicht im Team gespeichert)'},'anliker_lokal_ungesichert_'+today()+'.json');}
 // Eigene Daten von gefährlichen Zeichen befreien (siehe mgSafe in js/merge.js)
 function sbSanitizeState(){
   for(const f in SB_FIELDS){const v=SB_FIELDS[f].get(),c=mgSafe(v);if(!mgEq(v,c))SB_FIELDS[f].set(c);}
@@ -226,7 +235,7 @@ async function sbPush(){
       const res=await sbWrite(vals,sbBaseUpdatedAt);
       if(res===null)break;
       if(res!=='conflict'){
-        sbBase=vals;sbBaseUpdatedAt=res.updated_at;written=vals;ok=true;break;
+        written=sbAcceptWritten(vals,res);sbBaseUpdatedAt=res.updated_at;ok=true;break;
       }
       // Jemand anderes hat gespeichert → neuesten Stand holen und zusammenführen
       const rows=await sbFetch('audit_state?id=eq.1&select=*');
@@ -234,7 +243,7 @@ async function sbPush(){
       if(!rows.length){ // Zeile fehlt → neu anlegen
         const row=sbRowFrom(vals);row.id=1;row.updated_at=new Date().toISOString();
         const ins=await sbFetch('audit_state',{method:'POST',body:JSON.stringify(row),headers:{'Prefer':'return=representation'}});
-        if(Array.isArray(ins)&&ins.length){sbBase=vals;sbBaseUpdatedAt=ins[0].updated_at;written=vals;ok=true;}
+        if(Array.isArray(ins)&&ins.length){written=sbAcceptWritten(vals,ins[0]);sbBaseUpdatedAt=ins[0].updated_at;ok=true;}
         break;
       }
       sbMergeRemote(rows[0]);
@@ -252,6 +261,25 @@ async function sbPush(){
   if(sbPushAgain){sbPushAgain=false;sbPush();}
 }
 
+// Nach erfolgreichem Schreiben: Vergleichsbasis = was der Server WIRKLICH gespeichert hat (Antwortzeile), nicht das Gesendete.
+// Der Admin-Schutz in der Datenbank (admin-schutz.sql) kann einzelne Felder auf dem alten Stand lassen: solche Felder werden
+// lokal zurückgenommen (3-Wege: eigene Änderungen, die während der Anfrage dazukamen, bleiben offen). Rückgabe: tatsächlicher Stand.
+function sbAcceptWritten(vals,row){
+  const srv=sbParseRow(row||{}),actual={...vals},kept=[];
+  for(const f in vals){
+    if(sbMissingCols.has(f)||srv[f]===undefined)continue;   // Spalte fehlt/nicht geliefert: Gesendetes gilt
+    if(!mgEq(srv[f],vals[f])){actual[f]=srv[f];kept.push(f);}
+  }
+  sbBase=actual;
+  if(kept.length){
+    const cur=sbCollect(),b={},l={},r={};kept.forEach(f=>{b[f]=vals[f];l[f]=cur[f];r[f]=srv[f];});
+    sbApply(mgMergeAll(b,l,r));
+    try{sbRefreshUI();}catch(e){console.warn(e);}
+    const names=kept.map(f=>(typeof MG_LABELS!=='undefined'&&MG_LABELS[f])||f);
+    showToast('⚠ Nicht gespeichert (keine Berechtigung): '+names.join(', ')+' – wieder auf dem Stand des Servers',7000);
+  }
+  return actual;
+}
 // Server-Stand übernehmen und mit eigenen, noch nicht gespeicherten Änderungen zusammenführen
 function sbMergeRemote(row){
   const before=sbMissingCols.size;
@@ -277,7 +305,7 @@ function sbMergeRemote(row){
   if(resume)showToast('☁ Nicht gespeicherte Änderungen von diesem Gerät werden jetzt gespeichert',4000);
   if(lostCopy)setTimeout(async()=>{
     if(await uiDialog({msg:'⚠ Auf diesem Gerät gab es Änderungen, die noch nicht gespeichert waren. Inzwischen hat jemand anderes gespeichert, darum gilt jetzt der Server-Stand.\n\nDeine lokale Kopie kannst du als Datei sichern und Einzelnes daraus nachtragen.',ok:'Lokale Kopie herunterladen',cancel:'Verwerfen'}))
-      dlJSON({...lostCopy,savedAt:new Date().toISOString(),type:'team',v:2},'anliker_lokal_ungesichert_'+today()+'.json');
+      dlJSON({...backupVals(lostCopy),savedAt:new Date().toISOString(),type:'team',v:2},'anliker_lokal_ungesichert_'+today()+'.json');
   },800);
 }
 
@@ -345,10 +373,13 @@ function renderSyncState(){
   const dot=document.getElementById('sb-dot'),lbl=document.getElementById('sb-indicator-lbl'),box=document.getElementById('sb-indicator');
   const mob=document.getElementById('mob-sync');
   let txt,col,tip;
-  if(!sbConnected){txt='Offline';col='#6B7280';tip='Keine Verbindung zur Datenbank – Änderungen nur auf diesem Gerät';}
+  // Drei Zustände klar trennen: mit dem Team abgeglichen · nur auf diesem Gerät gesichert · Speichern fehlgeschlagen
+  const pend=(()=>{try{return sbConnected&&sbHasPending();}catch(e){return false;}})();
+  if(sbLocalErr&&(!sbConnected||sbSync.state==='error'||pend)){txt='⚠ Speichern fehlgeschlagen';col='#F87171';tip='Weder auf diesem Gerät ('+sbLocalErr+') noch im Team gespeichert. Antippen = Sicherungsdatei herunterladen';}
+  else if(!sbConnected){txt='Offline';col='#6B7280';tip='Keine Verbindung zur Datenbank – Änderungen nur auf diesem Gerät';}
   else if(sbSync.state==='saving'){txt='Speichert…';col='#FBBF24';tip='Änderungen werden gespeichert';}
-  else if(sbSync.state==='error'){txt='⚠ Nicht gespeichert';col='#F87171';tip='Speichern fehlgeschlagen – neuer Versuch läuft automatisch. Klicken = jetzt erneut versuchen';}
-  else if(sbSync.at){const s=Math.round((Date.now()-sbSync.at)/1000);txt='Gespeichert ✓';col='#3ECF8E';tip='Zuletzt gespeichert '+(s<60?'vor '+s+' Sek.':new Date(sbSync.at).toLocaleTimeString('de-CH'));}
+  else if(sbSync.state==='error'){txt='💾 Nur auf diesem Gerät';col='#FBBF24';tip='Auf diesem Gerät gesichert, aber noch nicht im Team (keine Verbindung?) – neuer Versuch läuft automatisch. Antippen = jetzt erneut versuchen';}
+  else if(sbSync.at){const s=Math.round((Date.now()-sbSync.at)/1000);txt='Im Team gespeichert ✓';col='#3ECF8E';tip='Mit dem Team abgeglichen '+(s<60?'vor '+s+' Sek.':new Date(sbSync.at).toLocaleTimeString('de-CH'))+(sbLocalErr?' · Achtung: Kopie auf diesem Gerät fehlgeschlagen ('+sbLocalErr+')':'');}
   else{txt='Live';col='#3ECF8E';tip='Live-Sync aktiv';}
   if(dot)dot.style.background=col;
   if(lbl){lbl.textContent=txt;lbl.style.color=col;}
@@ -356,6 +387,7 @@ function renderSyncState(){
   if(mob){mob.textContent=txt;mob.style.color=col;mob.title=tip;}
 }
 function sbIndicatorClick(){
+  if(sbLocalErr&&(!sbConnected||sbSync.state==='error'||sbHasPending())){sbRescueDownload();return;}
   if(sbConnected&&sbSync.state==='error'){sbPush();return;}
   if(document.body.classList.contains('admin-mode'))openSupabaseConfig();
   else showToast(document.getElementById('sb-indicator')?.title||'',3000);

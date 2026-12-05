@@ -177,13 +177,17 @@ function openMaps(entries){
   let sel=entries||data.filter(e=>planned.has(e.id)&&e.addr);
   if(!sel.length){showToast('Keine Adressen');return;}
   sel=nnSort(sel);
-  const start=localStorage.getItem('audit_start')||'';
+  const start=startAddr()||'';
   const pts=sel.map(e=>encodeURIComponent(e.addr));
   if(pts.length>10){showToast(`Google Maps erlaubt max. 10 Stopps – die ersten 10 von ${pts.length} werden geöffnet`,4000);pts.splice(10);}
   const url=start?`https://www.google.com/maps/dir/${encodeURIComponent(start)}/${pts.join('/')}`:`https://www.google.com/maps/dir/${pts.join('/')}`;
   window.open(url,'_blank');
 }
-async function setStart(){const c=localStorage.getItem('audit_start')||'';const v=await askText('Startadresse für Routenplanung:',c);if(v!==null){localStorage.setItem('audit_start',v.trim());showToast(v.trim()?`📍 ${v}`:'Startadresse gelöscht',3000);}}
+// Startadresse gehört der Person, die sie erfasst hat (gemeinsam benutzte Geräte): für andere Benutzer gibt es keine.
+// Ältere Einträge ohne Besitzer übernimmt der nächste angemeldete Benutzer.
+function startAddr(){try{const a=localStorage.getItem('audit_start')||'';if(!a)return'';const o=localStorage.getItem('audit_start_owner');
+  if(o===null){if(currentUser)localStorage.setItem('audit_start_owner',currentUser);return a;}return o===currentUser?a:'';}catch(e){return'';}}
+async function setStart(){const c=startAddr()||'';const v=await askText('Startadresse für Routenplanung:',c);if(v!==null){localStorage.setItem('audit_start',v.trim());localStorage.setItem('audit_start_owner',currentUser||'');['audit_start_geo_for','audit_start_lat','audit_start_lng'].forEach(k=>localStorage.removeItem(k));showToast(v.trim()?`📍 ${v}`:'Startadresse gelöscht',3000);}}
 
 
 // ═══ SELECTS ═══
@@ -212,6 +216,9 @@ function getAvailableYears(){
   const curYr=new Date().getFullYear();
   years.add(curYr);
   data.forEach(e=>(e.auditHistory||[]).forEach(h=>{if(h.date)years.add(parseInt(h.date.slice(0,4)));} ));
+  // Jahresübersicht rechnet in ISO-Wochenjahren: auch Jahre von Planungen und das ISO-Jahr von Audits am Jahreswechsel anbieten
+  data.forEach(e=>(e.auditHistory||[]).forEach(h=>{if(h.date)years.add(isoYear(h.date));}));
+  plans.forEach(p=>{if(p.date)years.add(isoYear(p.date));});
   return [...years].sort((a,b)=>b-a);
 }
 

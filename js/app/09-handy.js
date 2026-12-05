@@ -580,7 +580,7 @@ function mobAutoRoute(){
   const gpsExpired=!!(old&&old.startKind==='gps'&&!freshGPS);
   // Route passt zu den offenen Stopps – ausser sie wurde ab Startadresse gerechnet und es gibt inzwischen einen frischen GPS-Standort
   if(old&&mobRouteValid(all)&&!(old.startKind==='home'&&freshGPS)&&!gpsExpired)return;
-  const locSig=freshGPS?'GPS:'+Number(_mobGPSPos.lat).toFixed(3)+','+Number(_mobGPSPos.lng).toFixed(3):'HOME:'+(localStorage.getItem('audit_start')||'');
+  const locSig=freshGPS?'GPS:'+Number(_mobGPSPos.lat).toFixed(3)+','+Number(_mobGPSPos.lng).toFixed(3):'HOME:'+(startAddr()||'');
   const sig=_mobDate+'#'+all.map(s=>[s.key,s.lat,s.lng,s.time,s.dur].join(':')).sort().join('|')+'#'+(_mobFirstPin[_mobDate]||'')+'#'+locSig;
   if(_mobAutoTried===sig)return;                               // gleiche Lage schon versucht (z.B. keine Startadresse)
   _mobAutoTried=sig;
@@ -631,7 +631,7 @@ function mobDayStopList(dayPlans,dayBeratPlans,dayPersonPlans){
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
     const pt=timeOf(p),ft=fvDayOK(e,p.date)?fvTime(e):null;   // einmaliger Termin geht dem festen Besuchstermin vor
     const time=pt!=null?pt:(ft!=null&&Number.isFinite(+ft)?+ft:null);
-    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e,dateToKW(p.date),isoYear(p.date))||0)});
+    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e,dateToKW(p.date),isoYear(p.date))||0),fixDur:!!e.zeitbedarf});
   });
   dayBeratPlans.forEach(p=>{
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
@@ -657,7 +657,7 @@ function fmtDur(sec){const m=Math.round(sec/60);return m<60?m+' min':Math.floor(
 function mobRouteValid(stops){
   const r=_mobRoute;
   if(!r||r.date!==_mobDate||!stops.length||!r.keys||r.keys.length!==stops.length||!r.coords||!r.times||!r.durations)return false;
-  if(r.homeAddr!==(localStorage.getItem('audit_start')||''))return false;   // Startadresse geändert -> neu rechnen
+  if(r.homeAddr!==(startAddr()||''))return false;   // Startadresse geändert -> neu rechnen
   const have=new Set(r.keys);
   return stops.every(s=>{
     if(!have.has(s.key))return false;
@@ -735,7 +735,7 @@ function mobSetFirstPin(key){
   computeMobRoute();
 }
 async function getHomeCoords(){
-  const addr=(localStorage.getItem('audit_start')||'').trim();
+  const addr=(startAddr()||'').trim();
   if(!addr)return null;
   if(localStorage.getItem('audit_start_geo_for')===addr){
     const la=+localStorage.getItem('audit_start_lat'),ln=+localStorage.getItem('audit_start_lng');
@@ -826,17 +826,19 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
   const time=n=>stops[n-1].time;
   const duration=n=>Math.max(0,+stops[n-1].dur||0);
   const ZS=S('tg_znueni_start')*60,ZE=ZS+S('tg_znueni_dur'),ZT=S('tg_znueni_through')>0;
-  const LS=S('tg_lunch_start')*60,BE=LS+S('tg_lunch_dur'),AF=S('tg_audit_flex');
+  const LS=S('tg_lunch_start')*60,BE=LS+S('tg_lunch_dur'),AF0=S('tg_audit_flex');
   const d0=new Date(),localDay=d0.getFullYear()+'-'+String(d0.getMonth()+1).padStart(2,'0')+'-'+String(d0.getDate()).padStart(2,'0');
   const nowMinute=date===localDay?d0.getHours()*60+d0.getMinutes():-Infinity;
   const evaluate=seq=>{
     if(!seq.length)return{late:0,drive:0,finish:0};
     const firstDrive=D[start][seq[0]]/60;
     // Erster Audit-Beginn am konfigurierten Tagesbeginn (Abfahrt allenfalls früher); heute nie vor «jetzt»
-    let t=Math.max(S('tg_day_start')*60-firstDrive,nowMinute),drive=0,late=0,cur=start;
+    // Ankommen pro Baustelle (Parkieren, Bauleiter suchen) wie im Tourguide; nicht bei der nächsten Einheit am gleichen Ort
+    const ARR=S('tg_arrive_min'),arrOf=(c,n,tr)=>stops[n-1].type==='P'&&(c===start||tr>0.01)?ARR:0;
+    let t=Math.max(S('tg_day_start')*60-firstDrive-arrOf(start,seq[0],firstDrive),nowMinute),drive=0,late=0,cur=start;
     for(const n of seq){
-      const tr=D[cur][n]/60;drive+=tr;const stp=stops[n-1],tm=time(n);let du=duration(n);
-      let st=t+tr;
+      const tr=D[cur][n]/60;drive+=tr;const stp=stops[n-1],tm=time(n);let du=duration(n);const AF=stp.fixDur?0:AF0;   // fest erfasste Dauer nie kürzen
+      let st=t+tr+arrOf(cur,n,tr);
       if(tm!=null)st=Math.max(st,tm);
       if(stp.type==='P'){
         // Znüni wie im Tourguide (tgSim): nie darin beginnen; hineinlaufen nur, wenn erlaubt – sonst kürzen (bis AF) oder danach
@@ -929,7 +931,7 @@ async function computeMobRoute(opts){
     _mobRoute={date,keys:[...order.map(i=>stops[i-1].key),...noCoord.map(s=>s.key)],
       legs:[...legs,...noCoord.map(()=>null)],back,total:legs.reduce((a,b)=>a+b,0)+back,
       src,why:why||null,late,timed,exact,startKind,startName:opts.startName||null,fromGPS:startKind==='gps',fromLabel,
-      start:{lat:+startPt.lat,lng:+startPt.lng},home:home?{lat:+home.lat,lng:+home.lng}:null,homeAddr:localStorage.getItem('audit_start')||'',
+      start:{lat:+startPt.lat,lng:+startPt.lng},home:home?{lat:+home.lat,lng:+home.lng}:null,homeAddr:startAddr()||'',
       coords:Object.fromEntries(stops.map(s=>[s.key,{lat:+s.lat,lng:+s.lng,name:s.name}])),
       times:Object.fromEntries(all.map(s=>[s.key,s.time??null])),
       durations:Object.fromEntries(all.map(s=>[s.key,+s.dur||0]))};

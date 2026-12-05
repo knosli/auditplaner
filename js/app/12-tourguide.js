@@ -58,6 +58,10 @@ function tgPersonalState(e,targetKW,targetYear){
   const W=604800000,tm=isoMonday(targetKW,targetYear).getTime();
   const hist=(e.personalHistory||[]).map(x=>({...x,m:isoMonday(x.kw,x.year).getTime()})).filter(x=>x.m<tm).sort((a,b)=>b.m-a.m);
   const a=hist[0],b=hist[1];
+  // Zusätzlich (Nutzer-Entscheid 2026-12): die letzte Liste muss aus der AKTUELLEN Woche (oder später) stammen und dort Personal zeigen.
+  // Beispiel: heute KW 49, Planung für KW 50 ohne Liste KW 50 → nur, wenn die Baustelle in KW 49 Personal hat.
+  const curMon=isoMonday(dateToKW(today()),isoYear(today())).getTime();
+  if(a&&a.m<curMon&&Math.round((tm-a.m)/W)<=2&&a.count>0)return'stale';
   if(a&&Math.round((tm-a.m)/W)<=2){
     if(a.count===0)return'zero';
     if(b&&Math.round((a.m-b.m)/W)===1&&b.count>0)return'prov';
@@ -140,18 +144,28 @@ function tgSim(items){
   // Ein laufendes Audit darf durchs Znüni laufen (Besprechung mit dem Bauleiter), nur nicht darin beginnen.
   // Baustellen-Audits dürfen um bis zu tg_audit_flex Minuten kürzer sein, wenn sie sonst in eine Pause liefen.
   const ZT=S('tg_znueni_through')>0,AF=S('tg_audit_flex');
+  // Ankommen pro Baustelle (Parkieren, Bauleiter suchen): kommt vor jedem Audit dazu, nicht bei der nächsten Einheit am gleichen Ort
+  const ARR=S('tg_arrive_min'),MAXAM=S('tg_max_am');
   const run=start=>{
     let t=start,pos=0,drive=0,wait=0,late=0,aud=0,evt=0,lunch=0,lunchAt=-1,lunchStart=null,lateStart=0,lunchSkipped=false;const sched=[];
     // gemeinsamer Rundgang: folgt eine Einheit am gleichen Ort direkt auf die vorherige, dauert der Rundgang so lange
     // wie für die Personen ALLER Einheiten dort zusammen (nur die Differenz kommt dazu); Nachbearbeitung bleibt pro Einheit
-    let gKey=null,gPers=0,gDur=0;
+    let gKey=null,gPers=0,gDur=0,amN=0;   // amN: Audits (Besuche), die vor dem Baustellen-Mittag beginnen
     const need=()=>LD>0&&lunch===0;
     const takeLunch=(i,at)=>{if(need()){lunch=LD;lunchAt=i;lunchStart=at;}};
     items.forEach((it,ii)=>{
       const node=it.t==='bs'?it.node:it.ev.node;
-      const tr=node!=null?D[pos][node]/60:0;drive+=tr;
+      const lk=it.t==='bs'&&R.loc?R.loc.get(it.node):null,sameLoc=!!lk&&lk===gKey;
+      const arrive=it.t==='bs'&&!sameLoc?ARR:0;
+      const dr=node!=null?D[pos][node]/60:0;drive+=dr;const tr=dr+arrive;
       const tm=tgTm(it);
-      let du0=it.t==='bs'?R.dur.get(it.node):it.ev.dur,joint=false;const af=it.t==='bs'?AF:0;
+      // Schon tg_max_am Audits vor dem Mittag: das nächste (ohne Uhrzeit) erst nach dem Baustellen-Mittag –
+      // vorher eigene Pause (frühestens ab Fensterbeginn), Wartezeit zählt für die Nachbearbeitung
+      if(it.t==='bs'&&!sameLoc&&tm==null&&amN>=MAXAM&&t+tr<LS){
+        if(need()){const ls=Math.max(t,W0);wait+=ls-t;takeLunch(ii,ls);t=ls+LD;}
+        if(t+tr<BE){wait+=BE-(t+tr);t=BE-tr;}
+      }
+      let du0=it.t==='bs'?R.dur.get(it.node):it.ev.dur,joint=false;const af=it.t==='bs'&&!(R.fixDur&&R.fixDur.has(it.node))?AF:0;   // fest erfasste Dauer (zeitbedarf) nie kürzen
       {const k=it.t==='bs'&&R.loc?R.loc.get(it.node):null;
        if(k&&k===gKey){const p=R.persN.get(it.node);du0=Math.max(0,tgMinForCount(gPers+p)-gDur);gPers+=p;gDur+=du0;joint=true;}
        else if(k){gKey=k;gPers=R.persN.get(it.node);gDur=du0;}else gKey=null;}
@@ -199,7 +213,7 @@ function tgSim(items){
       // Verspätung gegenüber der Uhrzeit nach ALLEN Verschiebungen (Fahrzeit und Baustellen-Pausen)
       const itemLate=tm!=null?Math.max(0,st-tm):0;
       late+=itemLate;
-      if(it.t==='bs'){aud+=du;if(st>LAST+0.5)lateStart+=st-LAST;}else evt+=du;
+      if(it.t==='bs'){aud+=du;if(st>LAST+0.5)lateStart+=st-LAST;if(!sameLoc&&st<LS-0.01)amN++;}else evt+=du;
       sched.push({arr,start:st,end:st+du,short:du0-du,joint,late:itemLate});
       t=st+du;if(node!=null)pos=node;
     });
@@ -210,7 +224,7 @@ function tgSim(items){
     // Nachbearbeitung der Audits am Ende des Tages (pro Baustelle) – zählt zur Arbeitszeit
     // Wartezeiten (z.B. vor einem Termin) werden für die Nachbearbeitung genutzt – nur der Rest kommt am Ende dazu
     const post=items.filter(it=>it.t==='bs').length*S('tg_post_min'),postInWait=Math.min(post,Math.max(0,wait));
-    return{start,end:t,total:t-start-lunch+post-postInWait,post,postInWait,drive,wait:Math.max(0,wait),late,lateStart,aud,evt,lunch,lunchAt,lunchStart,lunchConflict:lunchSkipped&&lunch===0,sched};
+    return{start,end:t,total:t-start-lunch+post-postInWait,post,postInWait,drive,wait:Math.max(0,wait),late,lateStart,aud,evt,lunch,lunchAt,lunchStart,lunchConflict:lunchSkipped&&lunch===0,amN,amOver:Math.max(0,amN-S('tg_max_am')),sched};
   };
   // Tagesbeginn = Beginn des ersten Audits/Stopps: so früh losfahren, dass man um diese Zeit beim ersten Stopp ist
   const firstNode=items.length?(items[0].t==='bs'?items[0].node:items[0].ev.node):null;
@@ -218,13 +232,14 @@ function tgSim(items){
   // (gilt nur, wenn ALLE Stopps des Tages fixe Uhrzeiten haben – sonst beginnt der Tag zum Tagesbeginn und der Morgen
   //  wird mit Baustellen gefüllt, statt bis zum ersten Termin frei zu bleiben)
   const tm0=items.length&&items.every(it=>tgTm(it)!=null)?tgTm(items[0]):null;
-  const day0=Math.max(S('tg_day_start')*60,tm0??0)-(firstNode!=null?D[0][firstNode]/60:0);let r=run(day0);
+  const day0=Math.max(S('tg_day_start')*60,tm0??0)-(firstNode!=null?D[0][firstNode]/60:0)-(items.length&&items[0].t==='bs'?ARR:0);let r=run(day0);
   // Nur wenn der ERSTE Stopp des Tages ein Termin mit Uhrzeit ist und ab Tagesbeginn nicht erreichbar:
   // entsprechend früher losfahren. Liegt etwas davor, gilt der Termin als verpasst (keine Mitternachts-Touren).
   if(items.length&&tgTm(items[0])!=null&&r.sched[0].late>0){const r2=run(day0-r.sched[0].late);if(r2.late<r.late)r=r2;}
   return r;
 }
-const _tgBetter=(a,b)=>a.late<b.late-0.5||(Math.abs(a.late-b.late)<=0.5&&(a.lateStart<b.lateStart-0.5||(Math.abs(a.lateStart-b.lateStart)<=0.5&&a.total<b.total)));
+// Reihenfolge: zuerst pünktlich, dann nicht mehr Audits vor dem Mittag als erlaubt (tg_max_am), dann späte Audit-Beginne, dann kürzester Tag
+const _tgBetter=(a,b)=>a.late<b.late-0.5||(Math.abs(a.late-b.late)<=0.5&&(a.amOver<b.amOver||(a.amOver===b.amOver&&(a.lateStart<b.lateStart-0.5||(Math.abs(a.lateStart-b.lateStart)<=0.5&&a.total<b.total)))));
 // Reihenfolge für einen Tag: Termine mit Uhrzeit nach Zeit, alles andere per günstigster Einfügung + Verbesserung
 function tgPlanDay(d,bsNodes){
   const R=_tgCalc;const key=d+':'+bsNodes.slice().sort((a,b)=>a-b).join(',');
@@ -239,20 +254,25 @@ function tgPlanDay(d,bsNodes){
   while(imp&&guard++<6){imp=false;
     for(let i=0;i<items.length;i++){const it=items[i];if(tgTm(it)!=null)continue;
       const rest=items.slice(0,i).concat(items.slice(i+1));const b=insertBest(rest,it);
-      if(_tgBetter(b.s,cur)&&(cur.total-b.s.total>0.5||cur.late-b.s.late>0.5)){items=b.cand;cur=b.s;imp=true;}}
+      if(_tgBetter(b.s,cur)&&(cur.total-b.s.total>0.5||cur.late-b.s.late>0.5||b.s.amOver<cur.amOver)){items=b.cand;cur=b.s;imp=true;}}
   }
   const res={items,sim:cur};R.cache.set(key,res);return res;
 }
-let _tg=null,_tgCalc=null;
+let _tg=null,_tgCalc=null,_tgRun=0;   // _tgRun: Zähler der Berechnungen – nur die jüngste darf ihr Ergebnis zeigen
+// Auswahl im Tourguide-Fenster als Text (Auditor|KW|Tage) – ein Vorschlag gilt nur für genau diese Auswahl
+function tgSelSig(){return[document.getElementById('tg-aud').value,document.getElementById('tg-kw').value,[...document.querySelectorAll('#tg-days input:checked')].map(x=>x.value).join(',')].join('|');}
 async function tgCompute(){
   const aud=document.getElementById('tg-aud').value;
   const kw=+document.getElementById('tg-kw').value;
   const days=[...document.querySelectorAll('#tg-days input:checked')].map(x=>+x.value);
   if(!aud){showToast('Auditor wählen');return;}
   if(!days.length){showToast('Mindestens einen Tag wählen');return;}
+  // Alter Vorschlag gilt ab jetzt nicht mehr (auch wenn diese Berechnung scheitert); überholte Berechnungen brechen ab
+  const run=++_tgRun,sig=tgSelSig(),stale=()=>run!==_tgRun;
+  _tg=null;document.getElementById('tg-apply').style.display='none';
   const box=document.getElementById('tg-result');
   box.innerHTML='<div style="padding:20px;text-align:center;color:var(--tx2);font-size:13px">🧭 Tourguide rechnet Fahrzeiten und Tagesabläufe…</div>';
-  const home=await tgHomeFor(aud);
+  const home=await tgHomeFor(aud);if(stale())return;
   if(!home){box.innerHTML='<div style="padding:14px;color:#B45309;font-size:12px">⚠ Keine Startadresse für '+escH(aud)+'. Bitte in «Auditoren verwalten» hinterlegen.</div>';return;}
   const ks=kwToDate(kw);const dayDates=days.map(di=>rpAddDays(ks,di));
   const ownPlans=dayDates.map(ds=>plans.filter(p=>p.date===ds&&p.auditor===aud));
@@ -268,7 +288,7 @@ async function tgCompute(){
   }
   const fixedPlans=ownPlans.map(list=>list.map(p=>data.find(x=>x.id===p.bsId)).filter(Boolean));
   const events=dayDates.map(ds=>tgDayEvents(aud,ds));
-  await tgGeocodeEvents(events.flat());
+  await tgGeocodeEvents(events.flat());if(stale())return;
   // Termine mit ausdrücklichem Ort (Adresse, Baustelle) müssen einen Kartenpunkt haben; reine Zeit-Termine (ohne Ort) sind erlaubt
   const missingEvents=events.flat().filter(ev=>ev.geo&&!geoOK(ev));
   if(missingEvents.length){
@@ -285,7 +305,8 @@ async function tgCompute(){
   const cap=Math.max(0,59-1-fixedAll.length-evPts.length);
   const pool=cands.slice(0,cap),unprocessed=cands.slice(cap);
   const pts=[home,...fixedAll.map(e=>({lat:e.lat,lng:e.lng})),...pool.map(x=>({lat:x.e.lat,lng:x.e.lng})),...evPts.map(ev=>({lat:ev.lat,lng:ev.lng}))];
-  let mx;try{mx=await getDurationMatrix(pts);}catch(ex){console.error(ex);box.innerHTML='<div style="padding:14px;color:#B45309;font-size:12px">⚠ Fahrzeiten konnten nicht berechnet werden: '+escH(ex.message||'Unbekannter Fehler')+'. Bitte Kartenpunkte der Baustellen prüfen.</div>';return;}
+  let mx;try{mx=await getDurationMatrix(pts);}catch(ex){if(stale())return;console.error(ex);box.innerHTML='<div style="padding:14px;color:#B45309;font-size:12px">⚠ Fahrzeiten konnten nicht berechnet werden: '+escH(ex.message||'Unbekannter Fehler')+'. Bitte Kartenpunkte der Baustellen prüfen.</div>';return;}
+  if(stale())return;
   const{D,src,why}=mx;
   const idxFixed=new Map(fixedAll.map((e,i)=>[e.id,i+1]));
   const idxPool=pool.map((_,i)=>i+1+fixedAll.length);
@@ -300,7 +321,9 @@ async function tgCompute(){
   const fixT=new Map();fixedAll.forEach(e=>{if(fvTime(e)!=null)fixT.set(idxFixed.get(e.id),fvTime(e));});
   // einmaliger Termin: Planung dieser Woche mit Uhrzeit (geht dem festen Besuchstermin vor)
   plans.filter(p=>p.auditor===aud&&dayDates.includes(p.date)&&planTimeMin(p)!=null&&idxFixed.has(p.bsId)).forEach(p=>fixT.set(idxFixed.get(p.bsId),planTimeMin(p)));pool.forEach((x,i)=>{if(fvTime(x.e)!=null)fixT.set(idxPool[i],fvTime(x.e));});
-  _tgCalc={D,dur,fixT,loc,persN,cache:new Map(),days:dayDates.map((ds,d)=>({ds,events:events[d]}))};
+  // Baustellen mit fest erfasster Audit-Dauer: werden nie gekürzt (tgSim)
+  const fixDur=new Set([...fixedAll.filter(e=>e.zeitbedarf).map(e=>idxFixed.get(e.id)),...pool.map((x,i)=>x.e.zeitbedarf?idxPool[i]:null).filter(j=>j!=null)]);
+  _tgCalc={D,dur,fixT,fixDur,loc,persN,cache:new Map(),days:dayDates.map((ds,d)=>({ds,events:events[d]}))};
   const dayLen=S('tg_day_hours')*60,maxN=S('tg_max_per_day');
   const fixedNodes=fixedPlans.map(list=>list.map(e=>idxFixed.get(e.id)));
   const base=fixedNodes.map((n,d)=>tgPlanDay(d,n).sim);
@@ -309,7 +332,7 @@ async function tgCompute(){
   const tolD=S('tg_day_tol'),tolW=S('tg_week_tol'),over=t=>Math.max(0,t-dayLen);
   const weekOver=(d,total,ss)=>ss.reduce((a,s2,d2)=>a+(d2===d?over(total):over(tgPlanDay(d2,s2).sim.total)),0);
   const ok=(d,p,ss=sets)=>p.sim.total<=dayLen+tolD+0.5&&(p.sim.total<=dayLen+0.5||weekOver(d,p.sim.total,ss)<=tolW+0.5)
-    &&p.sim.late<=base[d].late+0.5&&p.sim.lateStart<=base[d].lateStart+0.5;
+    &&p.sim.late<=base[d].late+0.5&&p.sim.lateStart<=base[d].lateStart+0.5&&p.sim.amOver<=base[d].amOver;   // nie mehr Audits vor dem Mittag als erlaubt (bzw. als schon geplant)
   // Auswahl:
   // 1. Ort ausschöpfen: Rund um alles, was an einem Tag schon feststeht (geplante Baustellen, Termine), werden
   //    zuerst alle roten und orangen Baustellen im Umkreis von tg_harvest_min Minuten Fahrzeit mitgenommen.
@@ -323,8 +346,9 @@ async function tgCompute(){
   const near=S('tg_harvest_min'),tie=S('tg_tie_min');
   const dayNodes=d=>[...sets[d],..._tgCalc.days[d].events.filter(ev=>ev.node!=null).map(ev=>ev.node)];
   const minDist=(j,nodes)=>nodes.reduce((m,n)=>Math.min(m,D[j][n]/60,D[n][j]/60),Infinity);
+  // Gelbe (bald fällige) nur mitnehmen, wenn der Tag dadurch NICHT über die Arbeitszeit kommt (keine Überzeit für Gelbe)
   const tryDay=(i,d)=>{const x=pool[i],j=idxPool[i];if(x.urgDay[d]===null||sets[d].length>=maxN)return null;
-    const cur=tgPlanDay(d,sets[d]).sim,p=tgPlanDay(d,sets[d].concat(j));if(!ok(d,p))return null;
+    const cur=tgPlanDay(d,sets[d]).sim,p=tgPlanDay(d,sets[d].concat(j));if(!ok(d,p))return null;if(x.urgDay[d]>1&&p.sim.total>dayLen+0.5)return null;
     return{i,d,x,score:p.sim.total-cur.total-x.min-S('tg_post_min')-sizeBonus(x)};};   // Umweg = zusätzliche Fahr-/Wartezeit ohne Audit- und Nachbearbeitungszeit
   // grosse Baustellen dürfen mehr Umweg haben: 20+ Personen = voller Bonus, 10–19 = 2/3, 4–9 = 1/3, 1–3 = 0
   const sizeBonus=x=>S('tg_size_bonus')*([1,2/3,1/3,0,0][x.pers]||0);
@@ -401,7 +425,7 @@ async function tgCompute(){
       for(const j of sets[a]){if(evals>=MAX_EVALS)break;if(fixedSet.has(j)||!mayMove(j,a,b))continue;const s2=sets.slice();s2[a]=sets[a].filter(x=>x!==j);s2[b]=sets[b].concat(j);const v=costE(s2);if(v<cur-1){sets=s2;cur=v;imp=true;break;}}
       if(!imp)for(const j of sets[a]){if(fixedSet.has(j)||imp||!mayMove(j,a,b))continue;for(const k of sets[b]){if(evals>=MAX_EVALS)break;if(fixedSet.has(k)||!mayMove(k,b,a))continue;
         const s2=sets.slice();s2[a]=sets[a].map(x=>x===j?k:x);s2[b]=sets[b].map(x=>x===k?j:x);const v=costE(s2);if(v<cur-1){sets=s2;cur=v;imp=true;break;}}}}}
-  _tg={aud,kw,days,dayDates,src,why,sets,fixedIds:fixedSet,removed:new Set(),remaining:skipped,noPers,noGeo,bfList,provIds,home,
+  _tg={sig,aud,kw,days,dayDates,src,why,sets,fixedIds:fixedSet,removed:new Set(),remaining:skipped,noPers,noGeo,bfList,provIds,home,
     leftPool:pool.map((x,i)=>({x,j:idxPool[i]})).filter(o=>remaining.has(pool.indexOf(o.x))),
     unprocessed,orphans,urgOf:new Map(pool.map((x,i)=>[idxPool[i],x.urgDay])),
     nodeEntry:new Map([...fixedAll.map(e=>[idxFixed.get(e.id),e]),...pool.map((x,i)=>[idxPool[i],x.e])]),prefOf:new Map(pool.map((x,i)=>[idxPool[i],x.isPref]))};
@@ -413,15 +437,21 @@ function tgRender(){
   const fmt=m=>{m=Math.round(m);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+' h';};
   const stCol={overdue:'#EF4444',due:'#F59E0B',soon:'#EAB308',new:'#7C3AED'};
   const dayLen=S('tg_day_hours')*60;
-  let newCount=0;
-  let h=`<div style="font-size:10px;color:${R.src==='ors'?'#10B981':'#F59E0B'};margin-bottom:8px">${R.src==='ors'?'✓ Fahrzeiten über Strassennetz':'⚠ Fahrzeiten geschätzt (Luftlinie)'} · Rundtour ab/bis Startadresse · Arbeitstag ${String(S('tg_day_hours')).replace('.',',')} h · 1. Audit ab ${tgHM(S('tg_day_start')*60)}${S('tg_lunch_dur')>0?` · kein Audit ${S('tg_znueni_dur')?`${tgHM(S('tg_znueni_start')*60)}–${tgHM(S('tg_znueni_start')*60+S('tg_znueni_dur'))} und `:''}${tgHM(S('tg_lunch_start')*60)}–${tgHM(S('tg_lunch_start')*60+S('tg_lunch_dur'))}${S('tg_lunch_flex')?` (eigene Pause ± ${S('tg_lunch_flex')} min)`:''}`:''}</div>`;
+  let newCount=0;const decide=[],dayNew=[];
+  let h=`<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:10px;color:${R.src==='ors'?'#10B981':'#F59E0B'}">${R.src==='ors'?'✓ Fahrzeiten über Strassennetz':'⚠ Fahrzeiten geschätzt (Luftlinie)'} · Regeln anzeigen</summary><div style="font-size:10px;color:${R.src==='ors'?'#10B981':'#F59E0B'};margin:4px 0 0">${R.src==='ors'?'✓ Fahrzeiten über Strassennetz':'⚠ Fahrzeiten geschätzt (Luftlinie)'} · Rundtour ab/bis Startadresse · Arbeitstag ${String(S('tg_day_hours')).replace('.',',')} h · 1. Audit ab ${tgHM(S('tg_day_start')*60)}${S('tg_lunch_dur')>0?` · kein Audit ${S('tg_znueni_dur')?`${tgHM(S('tg_znueni_start')*60)}–${tgHM(S('tg_znueni_start')*60+S('tg_znueni_dur'))} und `:''}${tgHM(S('tg_lunch_start')*60)}–${tgHM(S('tg_lunch_start')*60+S('tg_lunch_dur'))}${S('tg_lunch_flex')?` (eigene Pause ± ${S('tg_lunch_flex')} min)`:''}`:''}</div></details>`;
   R.sets.forEach((set,d)=>{
     const active=set.filter(j=>!R.removed.has(j));
     const P=tgPlanDay(d,active),sim=P.sim;
     const leftHtml=tgLeftNearHTML(d,active)+tgOthersNearHTML(d,active);
     const workMin=sim.aud+sim.evt;
     const econHtml=active.length&&sim.drive>workMin+0.5?`<div style="font-size:11px;color:#B45309;margin-bottom:6px">⚠ Wenig wirtschaftlich: ${fmt(sim.drive)} Fahrt für ${fmt(workMin)} Audits/Termine – Tag evtl. frei lassen oder anders kombinieren.</div>`:'';
-    newCount+=active.filter(j=>!R.fixedIds.has(j)).length;
+    newCount+=active.filter(j=>!R.fixedIds.has(j)).length;dayNew[d]=active.filter(j=>!R.fixedIds.has(j)).length;
+    {const dn=names[R.days[d]]+' '+fd(C.days[d].ds);
+     if(sim.late>0.5)decide.push(dn+': Termin '+Math.round(sim.late)+' min zu spät');
+     if(sim.lunchConflict)decide.push(dn+': eigene Mittagspause entfällt (Fixtermin)');
+     if(sim.lateStart>0.5)decide.push(dn+': Audit beginnt nach '+tgHM(S('tg_last_start')*60));
+     if(sim.amOver>0)decide.push(dn+': '+sim.amN+' Audits vor dem Mittag (erlaubt '+S('tg_max_am')+')');
+     if(sim.total>dayLen+S('tg_day_tol')+0.5)decide.push(dn+': '+Math.round(sim.total-dayLen)+' min Überzeit (mehr als die Toleranz)');}
     const bsN=active.length;
     h+=`<div style="margin-bottom:10px;padding:10px 12px;background:var(--sf2);border-radius:10px;border-left:3px solid var(--blue)">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px;flex-wrap:wrap">
@@ -431,7 +461,7 @@ function tgRender(){
       <div style="height:6px;background:var(--bd);border-radius:3px;overflow:hidden;display:flex;margin-bottom:3px">
         <div style="width:${sim.drive/dayLen*100}%;background:#F59E0B" title="Fahrzeit"></div><div style="width:${sim.aud/dayLen*100}%;background:#3B82F6" title="Audits"></div><div style="width:${sim.evt/dayLen*100}%;background:#0EA5E9" title="Termine"></div><div style="width:${((sim.post||0)-(sim.postInWait||0))/dayLen*100}%;background:#8B5CF6" title="Nachbearbeitung (ohne den Teil in Wartezeiten)"></div><div style="width:${sim.wait/dayLen*100}%;background:repeating-linear-gradient(45deg,#CBD5E1,#CBD5E1 3px,transparent 3px,transparent 6px)" title="Wartezeit"></div>
       </div>
-      <div style="font-size:10px;color:var(--tx3);margin-bottom:6px">🚗 ${fmt(sim.drive)} · 🏗️ ${fmt(sim.aud)}${sim.evt?` · 📋 ${fmt(sim.evt)} Termine`:''}${sim.post?` · 📝 ${fmt(sim.post)} Nachbearbeitung (${bsN} × ${S('tg_post_min')} min${sim.postInWait>0.5?`, davon ${fmt(sim.postInWait)} in Wartezeiten`:''})`:''}${sim.wait>1?` · ⏳ ${fmt(sim.wait)} Wartezeit`:''}${sim.lunch?` · 🍽 ${fmt(sim.lunch)} Mittag (nicht in der Arbeitszeit)`:''}</div>
+      <div style="font-size:10px;color:var(--tx3);margin-bottom:6px" class="tg-dtl">🚗 ${fmt(sim.drive)} · 🏗️ ${fmt(sim.aud)}${sim.evt?` · 📋 ${fmt(sim.evt)} Termine`:''}${sim.post?` · 📝 ${fmt(sim.post)} Nachbearbeitung (${bsN} × ${S('tg_post_min')} min${sim.postInWait>0.5?`, davon ${fmt(sim.postInWait)} in Wartezeiten`:''})`:''}${sim.wait>1?` · ⏳ ${fmt(sim.wait)} Wartezeit`:''}${sim.lunch?` · 🍽 ${fmt(sim.lunch)} Mittag (nicht in der Arbeitszeit)`:''}</div>
       ${econHtml}
       ${sim.lateStart>0.5?`<div style="font-size:11px;color:#B45309;margin-bottom:6px">⚠ Ein Audit beginnt nach ${tgHM(S('tg_last_start')*60)} – viele Baustellen haben dann schon Feierabend.</div>`:''}
       ${sim.late>0.5?`<div style="font-size:11px;color:#DC2626;margin-bottom:6px">⚠ Ein Termin ist so nicht rechtzeitig einzuhalten (${Math.round(sim.late)} min zu spät – Fahrzeit oder Baustellen-Pause) – bitte Termin oder Tag prüfen.</div>`:''}
@@ -446,7 +476,7 @@ function tgRender(){
           <span style="flex:1;min-width:0">${bsLabel(e)}${R.prefOf.get(j)?' <span style="color:#10B981" title="Bevorzugt (Abteilung oder Hauptregion)">★</span>':''}${fixed?' <span style="font-size:10px;color:#6366F1">(bereits geplant)</span>':''}${s==='new'?' <span style="font-size:10px;color:#7C3AED" title="Noch nie auditiert – wird vorgeschlagen, sobald Personal da ist">(neu)</span>':''}${ud===2&&!fixed?' <span style="font-size:10px;color:#A16207" title="Bald fällig – mitgenommen, weil du ohnehin in der Gegend bist (spart eine 2. Fahrt)">(gelb, liegt am Weg)</span>':''}${C.fixT&&C.fixT.has(j)&&fvTime(e)!==C.fixT.get(j)?` <span style="font-size:10px;color:${sc.late>0.5?'#DC2626':'#0369A1'}" title="Geplanter Termin mit Uhrzeit">(Termin ${tgHM(C.fixT.get(j))}${sc.late>0.5?', '+Math.round(sc.late)+' min zu spät':''})</span>`:''}${fvTime(e)!=null&&!(C.fixT&&C.fixT.has(j)&&fvTime(e)!==C.fixT.get(j))?` <span style="font-size:10px;color:${sc.late>0.5?'#DC2626':'#0369A1'}" title="Fester Besuchstermin ${fvLabel(e)}">(fix ${tgHM(fvTime(e))}${sc.late>0.5?', '+Math.round(sc.late)+' min zu spät':''}${fvDayOK(e,C.days[d].ds)?'':', falscher Tag'})</span>`:''}</span>
           ${tgPersTag(e)}
           ${sc.joint?`<span style="font-size:10px;color:#0369A1;white-space:nowrap" title="Gleicher Ort wie die Einheit davor: ein gemeinsamer Rundgang, Dauer nach den Personen aller Einheiten zusammen. Nachbearbeitung zählt pro Einheit.">🔗 ${Math.round(sc.end-sc.start)>0?'+'+Math.round(sc.end-sc.start)+' min':'im selben Rundgang'}</span>`:''}<span style="font-size:10px;color:var(--tx3);white-space:nowrap;${sc.joint?'display:none':''}"${sc.short>0.5?` title="${Math.round(sc.short)} min kürzer, damit es vor der Pause fertig ist"`:''}>${sc.short>0.5?`${Math.round(C.dur.get(j)-sc.short)} <span style="color:#B45309">(−${Math.round(sc.short)})</span>`:C.dur.get(j)} min${e.zeitbedarf?' fix':''}</span>
-          ${fixed?'':`<select onchange="tgMove(${j},+this.value)" style="font-size:10px;padding:1px 3px;border:1px solid var(--bd);border-radius:4px;background:var(--sf);color:var(--tx2)">${R.days.map((di,dd)=>`<option value="${dd}"${dd===d?' selected':''}>${names[di]}</option>`).join('')}</select>
+          ${fixed?'':`<select onchange="tgMove(${j},+this.value)" style="font-size:10px;padding:1px 3px;border:1px solid var(--bd);border-radius:4px;background:var(--sf);color:var(--tx2)">${R.days.map((di,dd)=>dd===d||tgMayDay(j,dd)?`<option value="${dd}"${dd===d?' selected':''}>${names[di]}</option>`:'').join('')}</select>
           <button onclick="tgToggle(${j})" title="Entfernen" style="background:none;border:none;cursor:pointer;font-size:12px;color:#EF4444">✕</button>`}
         </div>`;}).join('')+(sim.lunch>0&&sim.lunchAt===P.items.length&&P.items.length?tgLunchRow(sim.lunchStart):'')||`<div style="font-size:11px;color:var(--tx3);padding:4px 0">${R.remaining.length?'Nichts eingeplant – die übrigen Baustellen passen zeitlich besser auf andere Tage.':'Tag bleibt frei – keine weiteren fälligen Baustellen. Die übrigen Tage sind so effizienter (weniger Anfahrten).'}</div>`}
       ${leftHtml}
@@ -474,6 +504,15 @@ function tgRender(){
     h+=`<details style="margin-top:8px;padding:8px 10px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;font-size:11px;color:#1E40AF"><summary style="cursor:pointer;font-weight:600">🏖 ${R.bfList.length} fällige Baustelle(n) in Bauferien – nicht berücksichtigt</summary>
       ${R.bfList.slice(0,40).map(o=>`<div style="padding:3px 0;border-top:1px solid #DBEAFE">${bsLabel(o.e)} · ${escH(o.bf.dept)}: ${escH(o.bf.label||'Bauferien')} ${fd(o.bf.von)}–${fd(o.bf.bis)}</div>`).join('')}</details>`;
   }
+  // Kurzfassung oben: Was ist eingeplant? Was Dringendes bleibt offen und warum? Was muss ich entscheiden?
+  {const ovW=R.sets.reduce((a,set,d)=>a+Math.max(0,tgPlanDay(d,set.filter(j=>!R.removed.has(j))).sim.total-dayLen),0);
+   if(ovW>S('tg_week_tol')+0.5)decide.push('Woche: '+Math.round(ovW)+' min Überzeit (erlaubt '+S('tg_week_tol')+' min)');
+   const open=[[R.remaining.length,'kein Platz an den gewählten Tagen'],[(R.noPers||[]).length,'keine Einsatzliste mit Personal'],[(R.noGeo||[]).length,'kein Kartenpunkt'],[(R.bfList||[]).length,'Bauferien'],[(R.unprocessed||[]).length,'nicht geprüft (Matrix-Limit)']].filter(x=>x[0]);
+   const sum=`<div style="margin-bottom:10px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);font-size:12px;color:var(--tx);line-height:1.5">
+     <div>✅ <b>Eingeplant:</b> ${newCount} neue Baustelle(n)${newCount?' – '+R.days.map((di,d)=>dayNew[d]?names[di]+' '+dayNew[d]:'').filter(Boolean).join(', '):''}</div>
+     <div>${open.length?'⏳':'✓'} <b>Offen (rot/orange):</b> ${open.length?open.map(x=>x[0]+' × '+x[1]).join(' · ')+' <span style="color:var(--tx3)">(Details unten)</span>':'nichts'}</div>
+     <div style="color:${decide.length?'#B45309':'inherit'}">${decide.length?'⚠':'✓'} <b>Zu entscheiden:</b> ${decide.length?decide.map(escH).join(' · '):'nichts'}</div></div>`;
+   h=sum+h;}
   const provPlanned=R.sets.flat().filter(j=>!R.removed.has(j)&&!R.fixedIds.has(j)&&R.provIds&&R.provIds.has((R.nodeEntry.get(j)||{}).id)).length;
   if(provPlanned)h=`<div style="margin-bottom:8px;padding:6px 8px;background:#FFFBEB;border:1px solid #FCD34D;border-radius:6px;font-size:11px;color:#92400E">⏳ ${provPlanned} Baustelle(n) <b>vorläufig</b> – die Einsatzliste für ${kwLabel(R.kw)} fehlt noch, verwendet wird die letzte Liste. Nach dem Personal-Import für ${kwLabel(R.kw)} prüft der Planer die Planung automatisch und meldet Baustellen ohne Personal.</div>`+h;
   document.getElementById('tg-result').innerHTML=h;
@@ -525,26 +564,87 @@ function tgPersTag(e){
   if(n===undefined||n===null)return'';
   const prov=!h&&R&&R.provIds&&R.provIds.has(e.id);
   const few=(h||prov)&&n>0&&n<=S('pi_review_max');
-  if(prov)return`<span title="Einsatzliste für ${kwLabel(R.kw)} fehlt noch – letzte Liste KW ${kwShow} (Baustelle hatte 2 Wochen in Folge Personal). Nach dem Import prüft der Planer automatisch nach." style="font-size:10px;color:#B45309;white-space:nowrap;font-weight:600">👷 ${n} <span style="font-weight:400">(KW ${kwShow}) · vorläufig</span></span>${few?` <span style="font-size:10px;color:#B45309;white-space:nowrap;font-weight:600">📞 wenig Personal – vorher anrufen</span>`:''}`;
+  if(prov)return`<span title="Einsatzliste für ${kwLabel(R.kw)} fehlt noch – letzte Liste KW ${kwShow} (Baustelle hat in der aktuellen und der Vorwoche Personal). Nach dem Import prüft der Planer automatisch nach." style="font-size:10px;color:#B45309;white-space:nowrap;font-weight:600">👷 ${n} <span style="font-weight:400">(KW ${kwShow}) · vorläufig</span></span>${few?` <span style="font-size:10px;color:#B45309;white-space:nowrap;font-weight:600">📞 wenig Personal – vorher anrufen</span>`:''}`;
   return`<span title="Personal laut Einsatzliste KW ${kwShow}" style="font-size:10px;color:var(--tx2);white-space:nowrap;font-weight:600">👷 ${n} <span style="font-weight:400;color:var(--tx3)">(KW ${kwShow})</span></span>${few?` <span title="Nur ${n} Person(en) eingeteilt – kleine Trupps sind öfter nicht vor Ort" style="font-size:10px;color:#B45309;white-space:nowrap;font-weight:600">📞 wenig Personal – vorher anrufen</span>`:''}`;
 }
 function tgLunchRow(at){const ls=at??S('tg_lunch_start')*60;return`<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:12px;border-top:1px solid var(--bd);color:var(--tx3)"><span style="font-size:10px;width:74px;flex-shrink:0;font-variant-numeric:tabular-nums">${tgHM(ls)}–${tgHM(ls+S('tg_lunch_dur'))}</span><span style="flex:1">🍽 Mittagspause</span></div>`;}
-function tgMove(j,toD){const R=_tg;R.sets=R.sets.map(s=>s.filter(x=>x!==j));R.sets[toD].push(j);tgRender();}
+// Darf der Vorschlags-Stopp j auf Tag d? (Ampel/Besuchstag/Bauferien laut Berechnung und aktuelle Prüfung)
+function tgMayDay(j,d){const R=_tg;if(!R)return false;const u=(R.urgOf.get(j)||[])[d];if(u==null)return false;const e=R.nodeEntry.get(j);return!tgStopProblem(R,e,R.dayDates[d]);}
+// Grund, warum Baustelle e am Tag ds (jetzt) nicht neu eingeplant werden darf – '' = in Ordnung. Liest die aktuellen Daten.
+function tgStopProblem(R,e0,ds){
+  const e=e0&&data.find(x=>x.id===e0.id);
+  if(!e)return'Baustelle gelöscht';
+  if(!e.active)return'inaktiv';
+  if(e.noAudit)return'«Kein Audit»';
+  if(e.paused&&!pauseOverAt(e,ds))return'pausiert';
+  if(!fvDayOK(e,ds))return'fester Besuchstag: '+fvLabel(e);
+  const bf=bauferienAt(e,ds);if(bf)return'Bauferien '+bf.dept;
+  if(distIsFerien(R.aud,ds))return R.aud+' hat Ferien';
+  const ks=kwToDate(R.kw),ke=kwToDate(R.kw+1);
+  const other=plans.find(p=>p.bsId===e.id&&p.date>=ks&&p.date<ke);
+  if(other)return'diese Woche schon geplant ('+(other.auditor||'?')+', '+fd(other.date)+')';
+  return'';
+}
+function tgMove(j,toD){const R=_tg;if(!tgMayDay(j,toD)){showToast('⚠ An diesem Tag nicht möglich: '+(tgStopProblem(R,R.nodeEntry.get(j),R.dayDates[toD])||'Baustelle ist dort nicht fällig'),4000);tgRender();return;}R.sets=R.sets.map(s=>s.filter(x=>x!==j));R.sets[toD].push(j);tgRender();}
 function tgToggle(j){const R=_tg;if(R.removed.has(j))R.removed.delete(j);else R.removed.add(j);tgRender();}
-function tgApply(){
-  const R=_tg;if(!R)return;let n=0;
+// Ganzer Vorschlag noch gültig? Liste der Probleme (leer = alles in Ordnung). Prüft mit den AKTUELLEN Daten:
+// Auswahl im Fenster, bereits geplante Baustellen der Tage, Besuchstage, Bauferien, Ferien, Doppelplanung.
+function tgApplyProblems(R){
+  if(R.sig!==tgSelSig())return['Auswahl (Auditor, Woche oder Tage) wurde seit der Berechnung geändert'];
+  const out=[];
+  R.dayDates.forEach((ds,d)=>{
+    const nowIds=plans.filter(p=>p.date===ds&&p.auditor===R.aud).map(p=>p.bsId).sort().join(',');
+    const thenIds=R.sets[d].filter(j=>R.fixedIds.has(j)).map(j=>(R.nodeEntry.get(j)||{}).id).sort().join(',');
+    if(nowIds!==thenIds)out.push(fd(ds)+': Planungen haben sich seit der Berechnung geändert');
+  });
   R.sets.forEach((set,d)=>set.forEach(j=>{
     if(R.fixedIds.has(j)||R.removed.has(j))return;
-    const e=R.nodeEntry.get(j),ds=_tgCalc.days[d].ds;
-    if(plans.some(p=>p.bsId===e.id&&p.date===ds))return;
-    plans.push({bsId:e.id,auditor:R.aud,date:ds,id:Date.now()+Math.random()});n++;usageWF('plan:tg','',ds);
+    const e=R.nodeEntry.get(j),ds=R.dayDates[d];
+    if((R.urgOf.get(j)||[])[d]==null){out.push((e?e.name:'?')+' ('+fd(ds)+'): an diesem Tag nicht vorgesehen');return;}
+    const pr=tgStopProblem(R,e,ds);if(pr)out.push((e?e.name:'?')+' ('+fd(ds)+'): '+pr);
   }));
+  return out;
+}
+async function tgApply(){
+  const R=_tg;if(!R)return;let n=0;
+  const probs=tgApplyProblems(R);
+  if(probs.length){
+    // Nichts übernehmen (keine halbe Tour): neu berechnen lassen
+    const NL='\n';
+    if(await uiDialog({msg:'⚠ Der Vorschlag ist nicht mehr gültig und wurde nicht übernommen:'+NL+NL+'• '+probs.slice(0,8).join(NL+'• ')+(probs.length>8?NL+'• … und '+(probs.length-8)+' weitere':'')+NL+NL+'Bitte neu berechnen.',ok:'Neu berechnen',cancel:'Schliessen'}))tgCompute();
+    return;
+  }
+  const newIds=[];
+  R.sets.forEach((set,d)=>set.forEach(j=>{
+    if(R.fixedIds.has(j)||R.removed.has(j))return;
+    const e=R.nodeEntry.get(j),ds=R.dayDates[d],id=Date.now()+Math.random();
+    plans.push({bsId:e.id,auditor:R.aud,date:ds,id});newIds.push(id);n++;usageWF('plan:tg','',ds);
+  }));
+  _tg=null;
+  // Merken, was GENAU diese Übernahme erzeugt hat (für «Rückgängig»: nur diese Planungen, nichts anderes)
+  tgLastApply={ids:newIds,aud:R.aud,kw:R.kw,n,at:Date.now()};try{sessionStorage.setItem('ap_tg_last',JSON.stringify(tgLastApply));}catch(e){}
   plans.sort((a,b)=>a.date.localeCompare(b.date));
   saveNow();renderAll();if(curView==='cal')renderKW();
   document.getElementById('tg-bg').style.display='none';
   log('🧭 Tourguide: '+n+' Baustellen eingeplant',kwLabel(R.kw),'#3B82F6','');
-  showToast(`🧭 ${n} Baustellen in ${kwLabel(R.kw)} eingeplant`,3000);
+  if(n)showUndo(`${n} Baustellen in ${kwLabel(R.kw)} eingeplant (Tourguide)`,tgUndoApply,'🧭');
+  else showToast(`🧭 ${n} Baustellen in ${kwLabel(R.kw)} eingeplant`,3000);
 }
+// Letzte Tourguide-Übernahme rückgängig: entfernt NUR die damals neu erzeugten Planungen (sofern noch vorhanden).
+// Fixtermine, ältere Planungen und Planungen anderer Personen bleiben unberührt.
+let tgLastApply=(()=>{try{return JSON.parse(sessionStorage.getItem('ap_tg_last')||'null');}catch(e){return null;}})();
+function tgUndoApply(){
+  const L=tgLastApply;if(!L||!L.ids||!L.ids.length){showToast('Keine Tourguide-Übernahme zum Rückgängigmachen');return;}
+  const ids=new Set(L.ids),before=plans.length;
+  plans=plans.filter(p=>!ids.has(p.id));
+  const n=before-plans.length;
+  tgLastApply=null;try{sessionStorage.removeItem('ap_tg_last');}catch(e){}
+  saveNow();renderAll();if(curView==='cal')renderKW();tgUndoBtn();
+  log('↩ Tourguide-Übernahme rückgängig: '+n+' Planungen entfernt',kwLabel(L.kw)+' · '+L.aud,'#6B7280','');
+  showToast(n?`↩ ${n} Planung(en) aus der Tourguide-Übernahme entfernt`:'Die Planungen dieser Übernahme gibt es nicht mehr',3500);
+}
+function tgUndoBtn(){const b=document.getElementById('tg-undo');if(!b)return;const L=tgLastApply;b.style.display=L&&L.ids&&L.ids.length?'':'none';
+  if(L)b.textContent=`↩ Letzte Übernahme rückgängig (${L.n} in ${kwLabel(L.kw)}, ${L.aud})`;}
 function tgUpdateDays(){
   const aud=document.getElementById('tg-aud').value,kw=+document.getElementById('tg-kw').value;
   const names=['Mo','Di','Mi','Do','Fr'];
@@ -556,8 +656,8 @@ function tgUpdateDays(){
   });
   const m=auditorMeta[aud]||{};
   const _inf=document.getElementById('tg-info');
-  _inf.title=[`Startadresse: ${(aud===currentUser&&localStorage.getItem('audit_start'))||m.home||'–'}`,(m.prefDepts||[]).length?'★ Bevorzugt: '+m.prefDepts.join(', '):'',(m.exclDepts||[]).length?'⛔ Ausgeschlossen: '+m.exclDepts.join(', '):''].filter(Boolean).join('\n');
-  _inf.innerHTML=`Startadresse: <b>${escH((aud===currentUser&&localStorage.getItem('audit_start'))||m.home||'– nicht hinterlegt –')}</b>${m.regionKm>0?` · ◎ Hauptregion ${m.regionKm} km um ${escH(m.regionPlace||'Startadresse')}${tgRegionCenter(m)?'':' (Ort nicht gefunden)'}`:''}${(m.prefDepts||[]).length?` · ★ ${m.prefDepts.map(escH).join(', ')}`:''}${(m.exclDepts||[]).length?` · ⛔ ${m.exclDepts.map(escH).join(', ')}`:''}`;
+  _inf.title=[`Startadresse: ${(aud===currentUser&&startAddr())||m.home||'–'}`,(m.prefDepts||[]).length?'★ Bevorzugt: '+m.prefDepts.join(', '):'',(m.exclDepts||[]).length?'⛔ Ausgeschlossen: '+m.exclDepts.join(', '):''].filter(Boolean).join('\n');
+  _inf.innerHTML=`Startadresse: <b>${escH((aud===currentUser&&startAddr())||m.home||'– nicht hinterlegt –')}</b>${m.regionKm>0?` · ◎ Hauptregion ${m.regionKm} km um ${escH(m.regionPlace||'Startadresse')}${tgRegionCenter(m)?'':' (Ort nicht gefunden)'}`:''}${(m.prefDepts||[]).length?` · ★ ${m.prefDepts.map(escH).join(', ')}`:''}${(m.exclDepts||[]).length?` · ⛔ ${m.exclDepts.map(escH).join(', ')}`:''}`;
   document.getElementById('tg-result').innerHTML='';document.getElementById('tg-apply').style.display='none';
 }
 function openTourguide(){
@@ -571,7 +671,7 @@ function openTourguide(){
   kwSel.value=String(typeof getStickyPlanKW==='function'?getStickyPlanKW():cur+1);
   document.getElementById('tg-desc').textContent=`Sag mir, an welchen Tagen du Zeit hast – ich stelle dir pro Tag bis zu ${S('tg_max_per_day')} rote und orange Baustellen zusammen: Wo du schon hinfährst, nehme ich alle fälligen Baustellen im Umkreis von ${S('tg_harvest_min')} min mit. Eine neue Gegend fange ich nur an, wenn sie an dem Tag ganz Platz hat. Max. ${String(S('tg_day_hours')).replace('.',',')} h inkl. Fahrzeit${S('tg_post_min')?` und ${S('tg_post_min')} min Nachbearbeitung pro Baustelle`:''}. Bereits Geplantes bleibt und wird aufgefüllt.`;
   document.getElementById('tg-bg').style.display='flex';
-  tgUpdateDays();initStickyFooters();
+  tgUpdateDays();tgUndoBtn();initStickyFooters();
 }
 // ═══ TOURGUIDE: Hilfsfunktionen Auditor-Einstellungen ═══
 function tgChipStyle(st){
