@@ -66,8 +66,7 @@ async function onAuthSuccess(user){
     return;
   }
   // Set currentUser from display name - match to auditors list
-  const dn=displayName.toLowerCase();
-  const matched=auditors.find(a=>a.toLowerCase()===dn)||auditors.find(a=>((auditorMeta[a]||{}).loginAliases||[]).some(x=>x.toLowerCase()===dn))||displayName;
+  const matched=matchAuditorName(displayName)||displayName;
   currentUser=matched;
   localStorage.setItem(USER_KEY,matched);
   // Set admin if email matches
@@ -232,10 +231,26 @@ function startPresence(){
 // ═══ USER MANAGEMENT ═══
 const USER_KEY='anliker_current_user';
 let currentUser=localStorage.getItem(USER_KEY)||'';
+// Anmeldename → Auditor-Name. Tolerant: Gross/Klein, Akzente, Punkt/Unterstrich/Bindestrich statt Leerzeichen
+// (z.B. «matthias.knotz» aus der E-Mail = «Matthias Knotz»), danach Login-Aliase. Kein Treffer → ''.
+function audNameKey(s){return String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[._\-\s]+/g,' ').trim();}
+function matchAuditorName(name){
+  const k=audNameKey(name);if(!k)return'';
+  return auditors.find(a=>audNameKey(a)===k)||auditors.find(a=>((auditorMeta[a]||{}).loginAliases||[]).some(x=>audNameKey(x)===k))||'';
+}
+// Nach dem Laden der Server-Daten: passt der Anmeldename noch nicht zu einem Auditor, erneut zuordnen
+// (beim Anmelden ist die Auditor-Liste evtl. noch die lokale/alte).
+function rematchCurrentUser(){
+  if(!currentUser||auditors.includes(currentUser))return false;
+  const m=matchAuditorName(currentUser);if(!m)return false;
+  currentUser=m;try{localStorage.setItem(USER_KEY,m);}catch(e){}
+  return true;
+}
 
 function updateUserUI(){
   const nameEl=document.getElementById('current-user-name');
   const avatarEl=document.getElementById('current-user-avatar');
+  {const mu=document.getElementById('mob-user');if(mu)mu.textContent=currentUser||'';}
   if(!nameEl||!avatarEl)return;
   if(currentUser){
     nameEl.textContent=currentUser.split(' ').pop(); // Last name only in header

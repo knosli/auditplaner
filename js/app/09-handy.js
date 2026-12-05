@@ -195,6 +195,7 @@ function toggleMobileView(){
     document.getElementById('mobile-btn').style.opacity='0.5';
     _mobDate=today();
     document.getElementById('mob-user').textContent=currentUser||'';
+    {const v=document.querySelector('#hdr [title="Version"]'),mv2=document.getElementById('mob-ver');if(v&&mv2)mv2.textContent=v.textContent;}
     document.getElementById('mob-audit-date').value=today();
     if(navigator.geolocation&&!_mobGPSPos){navigator.geolocation.getCurrentPosition(
       pos=>{_mobGPSPos={lat:pos.coords.latitude,lng:pos.coords.longitude};_mobGPSTime=Date.now();renderMobPlan();const btn=document.getElementById('mob-gps-btn');if(btn){btn.textContent='📍 ✓';btn.style.background='#D1FAE5';}},

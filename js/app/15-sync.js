@@ -142,6 +142,7 @@ function sbApply(vals){
     if(mgEq(vals[f],SB_FIELDS[f].get()))continue;
     SB_FIELDS[f].set(mgClone(vals[f]));
   }
+  try{if(rematchCurrentUser()&&typeof updateUserUI==="function")updateUserUI();}catch(e){}
   saveLocal();
 }
 // Lokale Kopie (für schnellen Start), immer vollständig
@@ -182,6 +183,8 @@ function sbHasPending(){
 }
 function sbRefreshUI(){
   renderAll();buildDF();buildAudSels();ekRefreshBadge();
+  // Handy-Ansicht offen: neue/geänderte Planungen anderer Geräte sofort zeigen
+  try{const mv=document.getElementById('mobile-view');if(mv&&mv.style.display!=='none'&&typeof renderMobPlan==='function')renderMobPlan();}catch(e){console.warn(e);}
   if(curView==='aud'){renderAuditors();renderAudTotals();}
   if(curView==='pa'){renderPersonRegister();renderPersonMatrix();}
   const fp=document.getElementById('aud-panel-ferien');
