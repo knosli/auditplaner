@@ -97,7 +97,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   `updatePAPanelBadge`) des Tages; Admin wählt Auditor oder «alle» (`#dayplan-aud`, `dayPlanWho`/`dayPlanFillAud`;
   bei «alle» Marker in Auditor-Farbe mit Kürzel `dayPlanIcon`). Entfernt: Rechtsklick-Schnellaudit, Personen-Audit-Knopf auf der
   Karte, altes Beratungs-Fenster, Rapport-Outlook-Export (Outlook nur noch in der KW-Planung)
-- `02-karte` `setView`: Tabs Karte / KW-Planung / Auditoren / Übersicht / Personen-Audits
+- `02-karte` `setView`: Tabs Karte / KW-Planung / Auditoren / Übersicht / Personen-Audits (Übersicht = Jahresübersicht `xl`, eigener Reiter `#tab-xl`; v3.53 hatte sie unter Auditoren verschoben, auf Wunsch zurück)
 - `04-auditoren-ferien` Ferien und Wunschferien (Gantt). Überschneidung (rot, ab `wf_overlap`) = verschiedene Personen pro Tag aus bewilligten Ferien + Wünschen,
   nur an Tagen mit Wunsch; vor «Bestätigen» zeigt `confirmWunsch` (via `ferAbsencesIn`), wer schon fehlt und wer beantragt hat.
   Gemeinsame Zeitleiste `#fer-both-chart` (`renderFerBoth`, `ferGanttHTML(...,'both')`): voll = bewilligt, schraffiert = Wunsch. Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
@@ -125,6 +125,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Admin-Menü `toggleMore` prüft `getComputedStyle` (erster Klick öffnet) und scrollt bei wenig Höhe
 - `10-login-benutzer` Login/Auth (Supabase Auth), Präsenz-Anzeige
 - `11-einstellungen` Einstellungen & Regeln (`S(k)` liest eine Einstellung; Regeltexte `rulesHTML()`, Druck `printRules()`)
+  Standardwerte Tourguide seit v3.58 = die im Live eingestellten Werte (Tagesbeginn 7:30, Audit 40/55/90 min, Beratung 90, Nachbearbeitung 30, Kürzung 10, Toleranz 30/60)
 - `12-tourguide` Tourguide / Tagesablauf-Simulation (`tg*`). Übernahme `tgApply` prüft den ganzen Vorschlag mit aktuellen Daten (`tgApplyProblems`/`tgStopProblem`: Auswahl `tgSelSig`,
   Planungen der Tage, Besuchstag, Bauferien, Ferien, Doppelplanung in der KW) – bei Problemen nichts übernehmen; Verschieben nur auf zulässige Tage (`tgMayDay`);
   neue Berechnung macht den alten Vorschlag sofort ungültig, überholte Berechnungen brechen ab (`_tgRun`).
