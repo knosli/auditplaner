@@ -833,10 +833,12 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
     if(!seq.length)return{late:0,drive:0,finish:0};
     const firstDrive=D[start][seq[0]]/60;
     // Erster Audit-Beginn am konfigurierten Tagesbeginn (Abfahrt allenfalls früher); heute nie vor «jetzt»
-    let t=Math.max(S('tg_day_start')*60-firstDrive,nowMinute),drive=0,late=0,cur=start;
+    // Ankommen pro Baustelle (Parkieren, Bauleiter suchen) wie im Tourguide; nicht bei der nächsten Einheit am gleichen Ort
+    const ARR=S('tg_arrive_min'),arrOf=(c,n,tr)=>stops[n-1].type==='P'&&(c===start||tr>0.01)?ARR:0;
+    let t=Math.max(S('tg_day_start')*60-firstDrive-arrOf(start,seq[0],firstDrive),nowMinute),drive=0,late=0,cur=start;
     for(const n of seq){
       const tr=D[cur][n]/60;drive+=tr;const stp=stops[n-1],tm=time(n);let du=duration(n);const AF=stp.fixDur?0:AF0;   // fest erfasste Dauer nie kürzen
-      let st=t+tr;
+      let st=t+tr+arrOf(cur,n,tr);
       if(tm!=null)st=Math.max(st,tm);
       if(stp.type==='P'){
         // Znüni wie im Tourguide (tgSim): nie darin beginnen; hineinlaufen nur, wenn erlaubt – sonst kürzen (bis AF) oder danach

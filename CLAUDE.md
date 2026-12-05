@@ -126,6 +126,10 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
 - `10-login-benutzer` Login/Auth (Supabase Auth), Präsenz-Anzeige
 - `11-einstellungen` Einstellungen & Regeln (`S(k)` liest eine Einstellung; Regeltexte `rulesHTML()`, Druck `printRules()`)
   Standardwerte Tourguide seit v3.58 = die im Live eingestellten Werte (Tagesbeginn 7:30, Audit 40/55/90 min, Beratung 90, Nachbearbeitung 30, Kürzung 10, Toleranz 30/60)
+  v3.59: `tg_max_am` (Standard 4) = höchstens so viele Audits (Besuche, gleicher Ort = 1) beginnen vor `tg_lunch_start`; das nächste
+  ohne Uhrzeit wartet in `tgSim` bis nach dem Baustellen-Mittag (eigene Pause vorher, Wartezeit = Nachbearbeitung), `sim.amN`/`amOver`,
+  `_tgBetter` und `ok` beachten es. `tg_arrive_min` (Standard 10) = Ankommen vor jedem Baustellen-Audit (nicht nächste Einheit am
+  gleichen Ort), Tagesbeginn bleibt = Beginn des ersten Audits; ebenso in der Handy-Route (`solveMobTimedRoute`, `arrOf`)
 - `12-tourguide` Tourguide / Tagesablauf-Simulation (`tg*`). Übernahme `tgApply` prüft den ganzen Vorschlag mit aktuellen Daten (`tgApplyProblems`/`tgStopProblem`: Auswahl `tgSelSig`,
   Planungen der Tage, Besuchstag, Bauferien, Ferien, Doppelplanung in der KW) – bei Problemen nichts übernehmen; Verschieben nur auf zulässige Tage (`tgMayDay`);
   neue Berechnung macht den alten Vorschlag sofort ungültig, überholte Berechnungen brechen ab (`_tgRun`).

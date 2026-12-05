@@ -140,6 +140,26 @@ const res=await pg.evaluate(async()=>{
    setView('aud',document.getElementById('tab-aud'));document.getElementById('fer-year').value='2027';setFerPeriod('T2');
    const c=document.getElementById('fer-both-chart'),bars=[...c.querySelectorAll('div[title*="Tag"]')];
    ok('F4 gemeinsame Zeitleiste: voll + schraffiert + Überschneidung',bars.length===2&&bars.some(x=>x.style.background.includes('repeating'))&&c.querySelectorAll('div[title^="Überschneidung"]').length===1);}
+  // ---------- v3.59: höchstens tg_max_am Audits vor dem Mittag, Ankommen pro Baustelle ----------
+  {const mk=(n,f)=>Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?0:f(i,j)*60));
+   const ARR=S('tg_arrive_min');
+   _tgCalc={D:mk(3,()=>10),dur:new Map([[1,30],[2,30]]),fixT:new Map(),loc:new Map(),persN:new Map(),cache:new Map(),days:[{ds:'2026-12-08',events:[]}]};
+   const a=tgSim([{t:'bs',node:1},{t:'bs',node:2}]);
+   ok('A1 erstes Audit beginnt zum Tagesbeginn',Math.abs(a.sched[0].start-S('tg_day_start')*60)<0.6,JSON.stringify(a.sched[0]));
+   ok('A2 Ankommen vor dem nächsten Audit (Fahrt + '+ARR+' min)',Math.abs(a.sched[1].start-a.sched[0].end-10-ARR)<0.6,JSON.stringify(a.sched[1]));
+   _tgCalc={D:mk(3,(i,j)=>i&&j?0:10),dur:new Map([[1,30],[2,30]]),fixT:new Map(),loc:new Map([[1,'X'],[2,'X']]),persN:new Map([[1,2],[2,2]]),cache:new Map(),days:[{ds:'2026-12-08',events:[]}]};
+   const b2=tgSim([{t:'bs',node:1},{t:'bs',node:2}]);
+   ok('A3 gleicher Ort: kein zweites Ankommen, zählt als 1 Audit',Math.abs(b2.sched[1].start-b2.sched[0].end)<0.6&&b2.amN===1,JSON.stringify({s:b2.sched,amN:b2.amN}));}
+  {auditors=['Anna A'];auditorMeta={'Anna A':{homeLat:47.05,homeLng:8.30}};ferien=[];ferienWunsch=[];beratPlan=[];rapporte=[];personAudits=[];plans=[];
+   const KW=dateToKW(today())+1,KN=kwNum(KW),YR=kwYear(KW),mo=kwToDate(KW);
+   data=Array.from({length:8},(_,i)=>({id:100+i,name:'Klein '+i,dept:'Hochbau Luzern',type:'hb',active:true,rhythm:28,lastAudit:rpAddDays(mo,-60),auditHistory:[{date:rpAddDays(mo,-60),kw:1,auditor:'Anna A'}],addr:'x',lat:47.05+i*0.004,lng:8.30+i*0.004,personalHistory:[{kw:KN,year:YR,count:2}],lastPersonalKW:KN,lastPersonalCount:2}));
+   const oS=S;const cfg={tg_max_per_day:8,tg_day_hours:12,tg_day_tol:60};S=k=>k in cfg?cfg[k]:oS(k);
+   openTourguide();document.getElementById('tg-aud').value='Anna A';document.getElementById('tg-kw').value=String(KW);tgUpdateDays();
+   document.querySelectorAll('#tg-days input').forEach(cb=>cb.checked=(+cb.value===0));
+   await tgCompute();const P=_tg?tgPlanDay(0,_tg.sets[0]):null;const am=P?P.sim.sched.filter((x,i)=>P.items[i].t==='bs'&&x.start<S('tg_lunch_start')*60).length:-1;
+   ok('A4 höchstens '+S('tg_max_am')+' Audits vor dem Mittag',P&&am<=S('tg_max_am')&&am>0,JSON.stringify({am,n:P&&P.items.length}));
+   ok('A5 Rest am Nachmittag statt weglassen',P&&P.items.length>am,P&&P.items.length);
+   document.getElementById('tg-bg').style.display='none';S=oS;}
   return R;
 });
 for(const r of res)console.log((r[1]?'✓ ':'✗ ')+r[0]+(r[2]?'  '+r[2]:''));

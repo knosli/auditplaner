@@ -144,17 +144,27 @@ function tgSim(items){
   // Ein laufendes Audit darf durchs Znüni laufen (Besprechung mit dem Bauleiter), nur nicht darin beginnen.
   // Baustellen-Audits dürfen um bis zu tg_audit_flex Minuten kürzer sein, wenn sie sonst in eine Pause liefen.
   const ZT=S('tg_znueni_through')>0,AF=S('tg_audit_flex');
+  // Ankommen pro Baustelle (Parkieren, Bauleiter suchen): kommt vor jedem Audit dazu, nicht bei der nächsten Einheit am gleichen Ort
+  const ARR=S('tg_arrive_min'),MAXAM=S('tg_max_am');
   const run=start=>{
     let t=start,pos=0,drive=0,wait=0,late=0,aud=0,evt=0,lunch=0,lunchAt=-1,lunchStart=null,lateStart=0,lunchSkipped=false;const sched=[];
     // gemeinsamer Rundgang: folgt eine Einheit am gleichen Ort direkt auf die vorherige, dauert der Rundgang so lange
     // wie für die Personen ALLER Einheiten dort zusammen (nur die Differenz kommt dazu); Nachbearbeitung bleibt pro Einheit
-    let gKey=null,gPers=0,gDur=0;
+    let gKey=null,gPers=0,gDur=0,amN=0;   // amN: Audits (Besuche), die vor dem Baustellen-Mittag beginnen
     const need=()=>LD>0&&lunch===0;
     const takeLunch=(i,at)=>{if(need()){lunch=LD;lunchAt=i;lunchStart=at;}};
     items.forEach((it,ii)=>{
       const node=it.t==='bs'?it.node:it.ev.node;
-      const tr=node!=null?D[pos][node]/60:0;drive+=tr;
+      const lk=it.t==='bs'&&R.loc?R.loc.get(it.node):null,sameLoc=!!lk&&lk===gKey;
+      const arrive=it.t==='bs'&&!sameLoc?ARR:0;
+      const dr=node!=null?D[pos][node]/60:0;drive+=dr;const tr=dr+arrive;
       const tm=tgTm(it);
+      // Schon tg_max_am Audits vor dem Mittag: das nächste (ohne Uhrzeit) erst nach dem Baustellen-Mittag –
+      // vorher eigene Pause (frühestens ab Fensterbeginn), Wartezeit zählt für die Nachbearbeitung
+      if(it.t==='bs'&&!sameLoc&&tm==null&&amN>=MAXAM&&t+tr<LS){
+        if(need()){const ls=Math.max(t,W0);wait+=ls-t;takeLunch(ii,ls);t=ls+LD;}
+        if(t+tr<BE){wait+=BE-(t+tr);t=BE-tr;}
+      }
       let du0=it.t==='bs'?R.dur.get(it.node):it.ev.dur,joint=false;const af=it.t==='bs'&&!(R.fixDur&&R.fixDur.has(it.node))?AF:0;   // fest erfasste Dauer (zeitbedarf) nie kürzen
       {const k=it.t==='bs'&&R.loc?R.loc.get(it.node):null;
        if(k&&k===gKey){const p=R.persN.get(it.node);du0=Math.max(0,tgMinForCount(gPers+p)-gDur);gPers+=p;gDur+=du0;joint=true;}
@@ -203,7 +213,7 @@ function tgSim(items){
       // Verspätung gegenüber der Uhrzeit nach ALLEN Verschiebungen (Fahrzeit und Baustellen-Pausen)
       const itemLate=tm!=null?Math.max(0,st-tm):0;
       late+=itemLate;
-      if(it.t==='bs'){aud+=du;if(st>LAST+0.5)lateStart+=st-LAST;}else evt+=du;
+      if(it.t==='bs'){aud+=du;if(st>LAST+0.5)lateStart+=st-LAST;if(!sameLoc&&st<LS-0.01)amN++;}else evt+=du;
       sched.push({arr,start:st,end:st+du,short:du0-du,joint,late:itemLate});
       t=st+du;if(node!=null)pos=node;
     });
@@ -214,7 +224,7 @@ function tgSim(items){
     // Nachbearbeitung der Audits am Ende des Tages (pro Baustelle) – zählt zur Arbeitszeit
     // Wartezeiten (z.B. vor einem Termin) werden für die Nachbearbeitung genutzt – nur der Rest kommt am Ende dazu
     const post=items.filter(it=>it.t==='bs').length*S('tg_post_min'),postInWait=Math.min(post,Math.max(0,wait));
-    return{start,end:t,total:t-start-lunch+post-postInWait,post,postInWait,drive,wait:Math.max(0,wait),late,lateStart,aud,evt,lunch,lunchAt,lunchStart,lunchConflict:lunchSkipped&&lunch===0,sched};
+    return{start,end:t,total:t-start-lunch+post-postInWait,post,postInWait,drive,wait:Math.max(0,wait),late,lateStart,aud,evt,lunch,lunchAt,lunchStart,lunchConflict:lunchSkipped&&lunch===0,amN,amOver:Math.max(0,amN-S('tg_max_am')),sched};
   };
   // Tagesbeginn = Beginn des ersten Audits/Stopps: so früh losfahren, dass man um diese Zeit beim ersten Stopp ist
   const firstNode=items.length?(items[0].t==='bs'?items[0].node:items[0].ev.node):null;
@@ -222,13 +232,14 @@ function tgSim(items){
   // (gilt nur, wenn ALLE Stopps des Tages fixe Uhrzeiten haben – sonst beginnt der Tag zum Tagesbeginn und der Morgen
   //  wird mit Baustellen gefüllt, statt bis zum ersten Termin frei zu bleiben)
   const tm0=items.length&&items.every(it=>tgTm(it)!=null)?tgTm(items[0]):null;
-  const day0=Math.max(S('tg_day_start')*60,tm0??0)-(firstNode!=null?D[0][firstNode]/60:0);let r=run(day0);
+  const day0=Math.max(S('tg_day_start')*60,tm0??0)-(firstNode!=null?D[0][firstNode]/60:0)-(items.length&&items[0].t==='bs'?ARR:0);let r=run(day0);
   // Nur wenn der ERSTE Stopp des Tages ein Termin mit Uhrzeit ist und ab Tagesbeginn nicht erreichbar:
   // entsprechend früher losfahren. Liegt etwas davor, gilt der Termin als verpasst (keine Mitternachts-Touren).
   if(items.length&&tgTm(items[0])!=null&&r.sched[0].late>0){const r2=run(day0-r.sched[0].late);if(r2.late<r.late)r=r2;}
   return r;
 }
-const _tgBetter=(a,b)=>a.late<b.late-0.5||(Math.abs(a.late-b.late)<=0.5&&(a.lateStart<b.lateStart-0.5||(Math.abs(a.lateStart-b.lateStart)<=0.5&&a.total<b.total)));
+// Reihenfolge: zuerst pünktlich, dann nicht mehr Audits vor dem Mittag als erlaubt (tg_max_am), dann späte Audit-Beginne, dann kürzester Tag
+const _tgBetter=(a,b)=>a.late<b.late-0.5||(Math.abs(a.late-b.late)<=0.5&&(a.amOver<b.amOver||(a.amOver===b.amOver&&(a.lateStart<b.lateStart-0.5||(Math.abs(a.lateStart-b.lateStart)<=0.5&&a.total<b.total)))));
 // Reihenfolge für einen Tag: Termine mit Uhrzeit nach Zeit, alles andere per günstigster Einfügung + Verbesserung
 function tgPlanDay(d,bsNodes){
   const R=_tgCalc;const key=d+':'+bsNodes.slice().sort((a,b)=>a-b).join(',');
@@ -243,7 +254,7 @@ function tgPlanDay(d,bsNodes){
   while(imp&&guard++<6){imp=false;
     for(let i=0;i<items.length;i++){const it=items[i];if(tgTm(it)!=null)continue;
       const rest=items.slice(0,i).concat(items.slice(i+1));const b=insertBest(rest,it);
-      if(_tgBetter(b.s,cur)&&(cur.total-b.s.total>0.5||cur.late-b.s.late>0.5)){items=b.cand;cur=b.s;imp=true;}}
+      if(_tgBetter(b.s,cur)&&(cur.total-b.s.total>0.5||cur.late-b.s.late>0.5||b.s.amOver<cur.amOver)){items=b.cand;cur=b.s;imp=true;}}
   }
   const res={items,sim:cur};R.cache.set(key,res);return res;
 }
@@ -321,7 +332,7 @@ async function tgCompute(){
   const tolD=S('tg_day_tol'),tolW=S('tg_week_tol'),over=t=>Math.max(0,t-dayLen);
   const weekOver=(d,total,ss)=>ss.reduce((a,s2,d2)=>a+(d2===d?over(total):over(tgPlanDay(d2,s2).sim.total)),0);
   const ok=(d,p,ss=sets)=>p.sim.total<=dayLen+tolD+0.5&&(p.sim.total<=dayLen+0.5||weekOver(d,p.sim.total,ss)<=tolW+0.5)
-    &&p.sim.late<=base[d].late+0.5&&p.sim.lateStart<=base[d].lateStart+0.5;
+    &&p.sim.late<=base[d].late+0.5&&p.sim.lateStart<=base[d].lateStart+0.5&&p.sim.amOver<=base[d].amOver;   // nie mehr Audits vor dem Mittag als erlaubt (bzw. als schon geplant)
   // Auswahl:
   // 1. Ort ausschöpfen: Rund um alles, was an einem Tag schon feststeht (geplante Baustellen, Termine), werden
   //    zuerst alle roten und orangen Baustellen im Umkreis von tg_harvest_min Minuten Fahrzeit mitgenommen.
@@ -439,6 +450,7 @@ function tgRender(){
      if(sim.late>0.5)decide.push(dn+': Termin '+Math.round(sim.late)+' min zu spät');
      if(sim.lunchConflict)decide.push(dn+': eigene Mittagspause entfällt (Fixtermin)');
      if(sim.lateStart>0.5)decide.push(dn+': Audit beginnt nach '+tgHM(S('tg_last_start')*60));
+     if(sim.amOver>0)decide.push(dn+': '+sim.amN+' Audits vor dem Mittag (erlaubt '+S('tg_max_am')+')');
      if(sim.total>dayLen+S('tg_day_tol')+0.5)decide.push(dn+': '+Math.round(sim.total-dayLen)+' min Überzeit (mehr als die Toleranz)');}
     const bsN=active.length;
     h+=`<div style="margin-bottom:10px;padding:10px 12px;background:var(--sf2);border-radius:10px;border-left:3px solid var(--blue)">
