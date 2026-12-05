@@ -191,7 +191,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   «+ Neue Baustelle» aus Import/Sammelbox/Kundendienst: Personal wird beim Speichern übernommen
   (`piNewSitePending` → `window._newSitePersonal` → `piApplyNewSite` in `saveEntry`); `sbAssign` ebenfalls
 - Admin-Menü (`#more-m`) in Gruppen (Stammdaten, Einsatzlisten & Personal, Auswertung & Protokoll, System, Sicherung, Gefahrenzone).
-  Löschen/Ersetzen für alle (Alles zurücksetzen, Alle Personen, Ghost-Audits, Backup laden, Stand wiederherstellen) verlangt
+  Löschen/Ersetzen für alle (Alles zurücksetzen, Alle Personen, Backup laden, Stand wiederherstellen) verlangt
   das Anmelde-Passwort nochmals: `askAdminPw(was)` (prüft mit eigenem Supabase-Client, Sitzung bleibt)
   Änderungsprotokoll: `mgDescribe` (js/merge.js) liefert pro Änderung Zeilen mit alt → neu und Eintragsnamen (`  + / ~ / −`);
   Anzeige `openAuditLog` mit Filter (Person, Datum, Text)

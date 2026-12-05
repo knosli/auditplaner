@@ -1084,15 +1084,6 @@ function confirmPersonalImport(){
     +(kdNewFlags?` · 🔔 ${kdNewFlags} Kundendienst-Auftr${kdNewFlags===1?'ag':'äge'} seit ${S('kd_streak_weeks')} Wochen mit Personal – Audit prüfen (Admin → Kundendienst-Liste)`:''),kdNewFlags?9000:4000);
 }
 
-async function clearGhostAudits(){
-  const count=(window._ghostAudits||[]).length;
-  if(!await askConfirm(`${count} Ghost-Audits (IB/ASP Zählungen) löschen?`,{ok:'Löschen',danger:true}))return;
-  if(!await askAdminPw('Ghost-Audits löschen'))return;
-  undoPoint(`${count} Ghost-Audits gelöscht`);
-  window._ghostAudits=[];
-  saveNow();
-  showToast('🗑 Ghost-Audits gelöscht',2000);
-}
 async function clearAllPersons(){
   if(!await askConfirm('Alle '+persons.length+' Personen löschen? Personen-Audits bleiben erhalten.',{ok:'Alle löschen',danger:true}))return;
   if(!await askAdminPw('Alle Personen löschen'))return;
