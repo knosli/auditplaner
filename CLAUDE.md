@@ -114,7 +114,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Start: zuletzt ERLEDIGTER Stopp (Beleg `mobStopDone`, nie ein gelöschter) > frischer GPS (< 15 min, `_mobGPSTime`) > Startadresse;
   läuft der GPS-Start ab, wird die Route neu ab Ersatzstart gerechnet (`gpsExpired` in `mobAutoRoute`, ohne Ersatz Meldung `warnNoStart`);
   Znüni in `solveMobTimedRoute` wie in `tgSim` (`tg_znueni_through`, Kürzung bis `tg_audit_flex`); `mobRouteValid` prüft
-  Stoppmenge, Kartenpunkte, Uhrzeiten, Dauer. Fahrzeit-Matrix `getDurationMatrix` → `{D,src,why}` (Luftlinie mit Grund; 429-Pause `_orsRetryAfter`, gleiche
+  Stoppmenge, Kartenpunkte, Uhrzeiten, Dauer. Fahrzeit-Matrix `getDurationMatrix` (`api.heigit.org/openrouteservice/v2/matrix`, die alte Adresse api.openrouteservice.org ist seit 24.11.2026 abgeschaltet) → `{D,src,why}` (Luftlinie mit Grund; 429-Pause `_orsRetryAfter`, gleiche
   Anfragen zusammengefasst `_orsMatrixPending`, Matrix voll validiert). Google Maps: `mobOpenMaps` (Einzelziel, ab aktuellem Standort), `mobOpenTourMaps`
   (Mehrstopp in Etappen à `MAPS_STOPS_PER_LINK`, letzte Etappe mit Heimfahrt). Details: `TOURGUIDE_AENDERUNGEN.md`
   Volle Ansicht < 768 px: KW-Wochenansicht Tage untereinander, Detail-Panel `#dp` fixed über der Liste (CSS am Anfang von style.css);
