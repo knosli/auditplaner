@@ -70,7 +70,7 @@ function renderAudTags(){
 
 function rmAud(i){undoPoint(`${auditors[i]} entfernt`,()=>{renderAudTags();renderAuditors();});auditors.splice(i,1);buildAudSels();renderAudTags();renderAuditors();saveNow();}
 // ═══ FERIEN ═══
-let _ferOpen=false;
+let _ferOpen=true;   // Liste «Erfasste Ferien» ist standardmässig offen (seit v3.60)
 function toggleFerList(){
   _ferOpen=!_ferOpen;
   document.getElementById('fer-list-wrap').style.display=_ferOpen?'':'none';
@@ -189,10 +189,10 @@ function renderWunschList(){
     </div>`;
   }).join('');
 }
+// Seit v3.60 gibt es nur noch die gemeinsame Zeitleiste (#fer-both-chart); #wf-chart/#fer-chart werden nur noch gefüllt, falls vorhanden
 function renderWunschChart(){
-  const el=document.getElementById('wf-chart');if(!el)return;
-  el.innerHTML=ferGanttHTML(ferienWunsch,true);
   renderFerBoth();
+  const el=document.getElementById('wf-chart');if(el)el.innerHTML=ferGanttHTML(ferienWunsch,true);
 }
 // ═══ GEMEINSAME FERIEN-GANTT-DARSTELLUNG ═══
 // Eine Funktion für beide Übersichten (fixe Ferien + Wunschferien), damit Darstellung, Jahr und
@@ -301,9 +301,8 @@ function ferGanttHTML(entries,isWish){
   </div></div>`;
 }
 function renderFerChart(){
-  const el=document.getElementById('fer-chart');if(!el)return;
-  el.innerHTML=ferGanttHTML(ferien,false);
   renderFerBoth();
+  const el=document.getElementById('fer-chart');if(el)el.innerHTML=ferGanttHTML(ferien,false);
 }
 // Gemeinsame Zeitleiste pro Person: volle Balken = bewilligte Ferien, schraffiert = Wünsche, roter Streifen = Überschneidung
 function renderFerBoth(){

@@ -100,7 +100,9 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
 - `02-karte` `setView`: Tabs Karte / KW-Planung / Auditoren / Übersicht / Personen-Audits (Übersicht = Jahresübersicht `xl`, eigener Reiter `#tab-xl`; v3.53 hatte sie unter Auditoren verschoben, auf Wunsch zurück)
 - `04-auditoren-ferien` Ferien und Wunschferien (Gantt). Überschneidung (rot, ab `wf_overlap`) = verschiedene Personen pro Tag aus bewilligten Ferien + Wünschen,
   nur an Tagen mit Wunsch; vor «Bestätigen» zeigt `confirmWunsch` (via `ferAbsencesIn`), wer schon fehlt und wer beantragt hat.
-  Gemeinsame Zeitleiste `#fer-both-chart` (`renderFerBoth`, `ferGanttHTML(...,'both')`): voll = bewilligt, schraffiert = Wunsch. Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
+  Gemeinsame Zeitleiste `#fer-both-chart` (`renderFerBoth`, `ferGanttHTML(...,'both')`): voll = bewilligt, schraffiert = Wunsch – seit v3.60
+  die EINZIGE Ferien-Zeitleiste (`#fer-chart`/`#wf-chart` entfernt; `renderFerChart`/`renderWunschChart` zeichnen sie). Darunter «Ferien erfassen (Admin)»
+  mit Liste (standardmässig offen) und «Wunschferien» mit Liste. Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
   Wünsche: eigene oder Admin. Bearbeiten über `uiForm()` (Formular-Dialog) oder Klick auf den Balken
 - `05-personen-audits` Personen-Audits und Personenregister
 - `06-rapporte` Rapporte (inkl. ICS-Export)

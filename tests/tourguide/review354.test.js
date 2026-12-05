@@ -62,7 +62,7 @@ const res=await pg.evaluate(async()=>{
   // ---------- 4. Ferien ----------
   auditors=['Anna A','Beat B','Carl C'];setView('aud',document.getElementById('tab-aud'));
   document.getElementById('fer-year').value='2027';setFerPeriod('T2');
-  const segs=()=>[...document.querySelectorAll('#wf-chart div[title^="Überschneidung"]')].map(d=>d.title);
+  const segs=()=>[...document.querySelectorAll('#fer-both-chart div[title^="Überschneidung"]')].map(d=>d.title);
   ferien=[{id:1,auditor:'Anna A',von:'2027-06-01',bis:'2027-06-10',label:'Ferien'}];ferienWunsch=[{id:2,auditor:'Beat B',von:'2027-06-10',bis:'2027-06-20',label:'Wunsch'}];renderWunschChart();
   ok('F1 bewilligt + Wunsch: Kollision nur am gemeinsamen Randtag',segs().length===1&&segs()[0].includes('10.6.2027 – 10.6.2027'),JSON.stringify(segs()));
   ferien=[];ferienWunsch=[{id:3,auditor:'Anna A',von:'2027-06-01',bis:'2027-06-10'},{id:4,auditor:'Anna A',von:'2027-06-05',bis:'2027-06-15'}];renderWunschChart();
@@ -139,6 +139,7 @@ const res=await pg.evaluate(async()=>{
   {auditors=['Anna A','Beat B'];ferien=[{id:1,auditor:'Anna A',von:'2027-06-01',bis:'2027-06-10',label:'Ferien'}];ferienWunsch=[{id:2,auditor:'Beat B',von:'2027-06-08',bis:'2027-06-12',label:'Wunsch'}];
    setView('aud',document.getElementById('tab-aud'));document.getElementById('fer-year').value='2027';setFerPeriod('T2');
    const c=document.getElementById('fer-both-chart'),bars=[...c.querySelectorAll('div[title*="Tag"]')];
+   ok('F6 nur noch eine Zeitleiste, Liste «Erfasste Ferien» offen',!document.getElementById('fer-chart')&&!document.getElementById('wf-chart')&&document.getElementById('fer-list-wrap').style.display!=='none'&&document.getElementById('fer-list').textContent.includes('Anna A'));
    ok('F4 gemeinsame Zeitleiste: voll + schraffiert + Überschneidung',bars.length===2&&bars.some(x=>x.style.background.includes('repeating'))&&c.querySelectorAll('div[title^="Überschneidung"]').length===1);}
   // ---------- v3.59: höchstens tg_max_am Audits vor dem Mittag, Ankommen pro Baustelle ----------
   {const mk=(n,f)=>Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?0:f(i,j)*60));
