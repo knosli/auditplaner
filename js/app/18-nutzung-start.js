@@ -22,12 +22,15 @@ function usageWF(key,label,planDate){
 function usageKeyOf(el,attr){
   const code=(el.getAttribute(attr)||'');
   const re=/(?<![\w$.])([A-Za-z_$][\w$]*)\(\s*(?:'([^'\\]{1,24})')?/g;let m;
-  while((m=re.exec(code))){if(USAGE_SKIP.test(m[1]))continue;return m[1]+(m[2]?':'+m[2]:'');}
+  // Feste Ereignisnamen: Funktionsname, dazu das erste Text-Argument NUR, wenn es ein kurzer Code ist (z.B. 'cal', 'plan'),
+  // nie Namen/Adressen/Arbeitsdaten (Grossbuchstabe am Anfang, Leerzeichen usw.)
+  while((m=re.exec(code))){if(USAGE_SKIP.test(m[1]))continue;return m[1]+(m[2]&&/^[a-z][a-zA-Z0-9_]{0,15}$/.test(m[2])?':'+m[2]:'');}
   return null;
 }
-function usageLabelOf(el){return(el.innerText||el.title||el.getAttribute('aria-label')||el.id||'').split('\n')[0];}
+// Keine Beschriftung aus dem Bildschirm übernehmen (kann Baustellen-, Personen- oder Ortsnamen enthalten): nur die feste Element-ID
+function usageLabelOf(el){return el.id||'';}
 document.addEventListener('click',ev=>{try{const el=ev.target.closest&&ev.target.closest('[onclick]');if(!el)return;const k=usageKeyOf(el,'onclick');if(k)usageAdd(k,usageLabelOf(el));}catch(e){}},true);
-document.addEventListener('change',ev=>{try{const el=ev.target;if(!el||!el.getAttribute||!el.getAttribute('onchange'))return;const k=usageKeyOf(el,'onchange');if(k)usageAdd(k,el.title||el.id);}catch(e){}},true);
+document.addEventListener('change',ev=>{try{const el=ev.target;if(!el||!el.getAttribute||!el.getAttribute('onchange'))return;const k=usageKeyOf(el,'onchange');if(k)usageAdd(k,el.id||'');}catch(e){}},true);
 function usageFlush(){
   try{
     if(!Object.keys(_usagePending).length||!currentUser||typeof deptMeta==='undefined'||!deptMeta)return;

@@ -580,7 +580,7 @@ function mobAutoRoute(){
   const gpsExpired=!!(old&&old.startKind==='gps'&&!freshGPS);
   // Route passt zu den offenen Stopps – ausser sie wurde ab Startadresse gerechnet und es gibt inzwischen einen frischen GPS-Standort
   if(old&&mobRouteValid(all)&&!(old.startKind==='home'&&freshGPS)&&!gpsExpired)return;
-  const locSig=freshGPS?'GPS:'+Number(_mobGPSPos.lat).toFixed(3)+','+Number(_mobGPSPos.lng).toFixed(3):'HOME:'+(localStorage.getItem('audit_start')||'');
+  const locSig=freshGPS?'GPS:'+Number(_mobGPSPos.lat).toFixed(3)+','+Number(_mobGPSPos.lng).toFixed(3):'HOME:'+(startAddr()||'');
   const sig=_mobDate+'#'+all.map(s=>[s.key,s.lat,s.lng,s.time,s.dur].join(':')).sort().join('|')+'#'+(_mobFirstPin[_mobDate]||'')+'#'+locSig;
   if(_mobAutoTried===sig)return;                               // gleiche Lage schon versucht (z.B. keine Startadresse)
   _mobAutoTried=sig;
@@ -657,7 +657,7 @@ function fmtDur(sec){const m=Math.round(sec/60);return m<60?m+' min':Math.floor(
 function mobRouteValid(stops){
   const r=_mobRoute;
   if(!r||r.date!==_mobDate||!stops.length||!r.keys||r.keys.length!==stops.length||!r.coords||!r.times||!r.durations)return false;
-  if(r.homeAddr!==(localStorage.getItem('audit_start')||''))return false;   // Startadresse geändert -> neu rechnen
+  if(r.homeAddr!==(startAddr()||''))return false;   // Startadresse geändert -> neu rechnen
   const have=new Set(r.keys);
   return stops.every(s=>{
     if(!have.has(s.key))return false;
@@ -735,7 +735,7 @@ function mobSetFirstPin(key){
   computeMobRoute();
 }
 async function getHomeCoords(){
-  const addr=(localStorage.getItem('audit_start')||'').trim();
+  const addr=(startAddr()||'').trim();
   if(!addr)return null;
   if(localStorage.getItem('audit_start_geo_for')===addr){
     const la=+localStorage.getItem('audit_start_lat'),ln=+localStorage.getItem('audit_start_lng');
@@ -929,7 +929,7 @@ async function computeMobRoute(opts){
     _mobRoute={date,keys:[...order.map(i=>stops[i-1].key),...noCoord.map(s=>s.key)],
       legs:[...legs,...noCoord.map(()=>null)],back,total:legs.reduce((a,b)=>a+b,0)+back,
       src,why:why||null,late,timed,exact,startKind,startName:opts.startName||null,fromGPS:startKind==='gps',fromLabel,
-      start:{lat:+startPt.lat,lng:+startPt.lng},home:home?{lat:+home.lat,lng:+home.lng}:null,homeAddr:localStorage.getItem('audit_start')||'',
+      start:{lat:+startPt.lat,lng:+startPt.lng},home:home?{lat:+home.lat,lng:+home.lng}:null,homeAddr:startAddr()||'',
       coords:Object.fromEntries(stops.map(s=>[s.key,{lat:+s.lat,lng:+s.lng,name:s.name}])),
       times:Object.fromEntries(all.map(s=>[s.key,s.time??null])),
       durations:Object.fromEntries(all.map(s=>[s.key,+s.dur||0]))};

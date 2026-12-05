@@ -205,6 +205,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Personen-Audit: `paInfoHTML(p,{edit,compact})` zeigt Name, Abteilung, Baustelle, Adresse, PSP, Notiz und Spezialität; fehlt die
   Spezialität, direkt wählbar (`setPersonSpez`, `PERSON_SPEZ`) – Handy-Karten, KW-Planung, Popups, Liste
 - Nutzung & Arbeitsablauf (anonym, Admin → «Nutzung & Arbeitsablauf», `openUsage`): Klick-Zähler über `onclick`/`onchange`
+  (feste Ereignisnamen: Text-Argument nur als kurzer Code `^[a-z]…`, keine Bildschirm-Beschriftung als Label)
   (`usageKeyOf`, Schlüssel = Funktionsname[:erstes Text-Argument]) + Arbeitsschritte `usageWF('plan:panel'|…, label, planDatum)`
   mit Wochentag/Stunde/Vorlauf; pro Gerät (`ap_usage_dev`) in `deptMeta._usage.dev`, gespeichert alle 5 min (`usageFlush`)
 - `15-sync` Supabase-Verbindung (`sbFetch`, `sbInit`)
@@ -237,6 +238,11 @@ KW-Nummern auf 1–52 begrenzen oder mit `dateToKW()` vergleichen, ohne das Jahr
   nach erfolgreichem Speichern/Abgleich). Beim ersten Abgleich nach einem Neustart bleiben sie erhalten, wenn der Server noch auf
   demselben Stand ist; sonst gilt der Server-Stand und die lokale Kopie kann als Datei gesichert werden (`sbMergeRemote`).
   `sbPush` sendet einen Schnappschuss (`mgClone`) – was während der Anfrage dazukommt, bleibt offen.
+  Nach dem Schreiben gilt die ANTWORT des Servers als Basis (`sbAcceptWritten`): vom Admin-Schutz verworfene Felder werden lokal
+  zurückgenommen (3-Wege, Hinweis), Protokoll nur mit Gespeichertem. `saveLocal`-Fehler (Speicher voll) → `sbLocalErr`; Anzeige trennt
+  «Im Team gespeichert ✓» / «💾 Nur auf diesem Gerät» / «⚠ Speichern fehlgeschlagen» (antippen = Sicherungsdatei `sbRescueDownload`);
+  Abmelden mit offenen Änderungen (auch offline) bietet die Sicherungsdatei an. Startadresse `audit_start` gehört `audit_start_owner`
+  (`startAddr()`), andere Benutzer auf demselben Gerät sehen/nutzen sie nicht.
 - Speichern mit Konflikterkennung: Geschrieben wird nur, wenn `updated_at` noch dem
   zuletzt gelesenen Stand (`sbBase`) entspricht. Sonst wird der Server-Stand geholt, mit
   den eigenen Änderungen zusammengeführt (`js/merge.js`, 3-Wege-Merge nach `id`) und

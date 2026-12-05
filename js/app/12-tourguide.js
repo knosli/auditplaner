@@ -604,8 +604,8 @@ function tgUpdateDays(){
   });
   const m=auditorMeta[aud]||{};
   const _inf=document.getElementById('tg-info');
-  _inf.title=[`Startadresse: ${(aud===currentUser&&localStorage.getItem('audit_start'))||m.home||'–'}`,(m.prefDepts||[]).length?'★ Bevorzugt: '+m.prefDepts.join(', '):'',(m.exclDepts||[]).length?'⛔ Ausgeschlossen: '+m.exclDepts.join(', '):''].filter(Boolean).join('\n');
-  _inf.innerHTML=`Startadresse: <b>${escH((aud===currentUser&&localStorage.getItem('audit_start'))||m.home||'– nicht hinterlegt –')}</b>${m.regionKm>0?` · ◎ Hauptregion ${m.regionKm} km um ${escH(m.regionPlace||'Startadresse')}${tgRegionCenter(m)?'':' (Ort nicht gefunden)'}`:''}${(m.prefDepts||[]).length?` · ★ ${m.prefDepts.map(escH).join(', ')}`:''}${(m.exclDepts||[]).length?` · ⛔ ${m.exclDepts.map(escH).join(', ')}`:''}`;
+  _inf.title=[`Startadresse: ${(aud===currentUser&&startAddr())||m.home||'–'}`,(m.prefDepts||[]).length?'★ Bevorzugt: '+m.prefDepts.join(', '):'',(m.exclDepts||[]).length?'⛔ Ausgeschlossen: '+m.exclDepts.join(', '):''].filter(Boolean).join('\n');
+  _inf.innerHTML=`Startadresse: <b>${escH((aud===currentUser&&startAddr())||m.home||'– nicht hinterlegt –')}</b>${m.regionKm>0?` · ◎ Hauptregion ${m.regionKm} km um ${escH(m.regionPlace||'Startadresse')}${tgRegionCenter(m)?'':' (Ort nicht gefunden)'}`:''}${(m.prefDepts||[]).length?` · ★ ${m.prefDepts.map(escH).join(', ')}`:''}${(m.exclDepts||[]).length?` · ⛔ ${m.exclDepts.map(escH).join(', ')}`:''}`;
   document.getElementById('tg-result').innerHTML='';document.getElementById('tg-apply').style.display='none';
 }
 function openTourguide(){

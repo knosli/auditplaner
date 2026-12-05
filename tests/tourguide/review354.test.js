@@ -15,7 +15,7 @@ const res=await pg.evaluate(async()=>{
   const R=[];const ok=(n,c,info)=>R.push([n,!!c,info===undefined?'':info]);
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const closeDlg=lbl=>{const x=[...document.querySelectorAll('.ui-dlg button')].find(b=>b.textContent.includes(lbl));if(x)x.click();};
-  sbFetch=async()=>null;sbPush=()=>{};let pushes=0;saveNow=()=>{pushes++;saveLocal();};askAdminPw=async()=>true;
+  window.__realPush=sbPush;sbFetch=async()=>null;sbPush=()=>{};let pushes=0;saveNow=()=>{pushes++;saveLocal();};askAdminPw=async()=>true;
   hideLoginModal();document.body.classList.add('admin-mode');currentUser='';window._orsKey='';
   // ---------- 1. Backup-Import ----------
   data=[{id:1,name:'Alt',dept:'Hochbau Luzern',active:true,rhythm:28,auditHistory:[]}];plans=[{id:5,bsId:1,auditor:'A',date:'2026-12-08'}];saveLocal();
@@ -85,6 +85,27 @@ const res=await pg.evaluate(async()=>{
   let x=xl(2025);ok('X1 2025: Titel und nur das Audit von 2025',x.title==='2025'&&JSON.stringify(x.rows)===JSON.stringify([['2:'+AA],[]]),JSON.stringify(x.rows));
   x=xl(2026);ok('X2 2026: 53 Wochen, KW 53 am Jahreswechsel, KW 2/2025 nicht in 2026',x.head.length===53&&JSON.stringify(x.rows)===JSON.stringify([['53:'+AA],['2:'+AA]]),JSON.stringify(x.rows));
   x=xl(2027);ok('X3 2027: Planung KW 1/2027',JSON.stringify(x.rows)===JSON.stringify([[],['1:'+AA+'*']]),JSON.stringify(x.rows));
+  // ---------- Teil 2: Speicherbestätigung, Gerätespeicher, Startadresse, Nutzung ----------
+  currentUser='Anna A';auditors=['Anna A'];data=[];plans=[];ferien=[{id:1,auditor:'Anna A',von:'2027-01-01',bis:'2027-01-02',label:'Alt'}];
+  sbConnected=true;sbBase=mgClone(sbCollect());sbBaseUpdatedAt='T0';
+  plans.push({id:10,bsId:1,auditor:'Anna A',date:'2027-01-05'});ferien[0].label='Neu';
+  let logged=null;sbWriteLog=d=>{logged=d;};
+  sbFetch=async(url,opt)=>{if(opt&&opt.method==='PATCH'){const row=JSON.parse(opt.body);plans.push({id:11,bsId:2,auditor:'Anna A',date:'2027-01-06'});
+    row.ferien=JSON.stringify([{id:1,auditor:'Anna A',von:'2027-01-01',bis:'2027-01-02',label:'Alt'}]);row.updated_at='T1';return[row];}return null;};
+  await window.__realPush();
+  ok('S1 Basis = tatsächlicher Serverstand',sbBase.ferien[0].label==='Alt'&&sbBase.plans.length===1);
+  ok('S2 abgelehntes Feld lokal zurückgenommen',ferien[0].label==='Alt');
+  ok('S3 Änderung während der Anfrage bleibt offen',plans.length===2&&sbHasPending());
+  ok('S4 Protokoll zeigt nur Gespeichertes',JSON.stringify(logged).includes('Planungen')&&!JSON.stringify(logged).includes('Ferien'));
+  sbSync.state='error';{const oset=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===SK){const e=new Error('voll');e.name='QuotaExceededError';throw e;}return oset.call(this,k,v);};
+   saveLocal();ok('S5 Gerätespeicher voll sichtbar',document.getElementById('sb-indicator-lbl').textContent.includes('fehlgeschlagen'));
+   Storage.prototype.setItem=oset;saveLocal();ok('S6 «Nur auf diesem Gerät»',document.getElementById('sb-indicator-lbl').textContent.includes('Nur auf diesem Gerät'));}
+  sbConnected=false;
+  askText=async()=>'Teststrasse 1, Luzern';await setStart();localStorage.setItem('audit_start_geo_for','Teststrasse 1, Luzern');localStorage.setItem('audit_start_lat','47.05');localStorage.setItem('audit_start_lng','8.3');
+  ok('S7 Startadresse für A',startAddr()==='Teststrasse 1, Luzern');currentUser='Beat B';
+  ok('S8 B sieht und nutzt die Startadresse von A nicht',startAddr()===''&&(await getHomeCoords())===null);
+  {const b=document.createElement('button');b.setAttribute('onclick',"selEntry('Bahnhof Luzern')");b.innerText='Baustelle Meier';
+   ok('S9 Nutzung: feste Ereignisnamen ohne Arbeitsdaten',usageKeyOf(b,'onclick')==='selEntry'&&usageLabelOf(b)==='');}
   return R;
 });
 for(const r of res)console.log((r[1]?'✓ ':'✗ ')+r[0]+(r[2]?'  '+r[2]:''));
