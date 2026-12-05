@@ -195,6 +195,7 @@ function toggleMobileView(){
     document.getElementById('mobile-btn').style.opacity='0.5';
     _mobDate=today();
     document.getElementById('mob-user').textContent=currentUser||'';
+    {const v=document.querySelector('#hdr [title="Version"]'),mv2=document.getElementById('mob-ver');if(v&&mv2)mv2.textContent=v.textContent;}
     document.getElementById('mob-audit-date').value=today();
     if(navigator.geolocation&&!_mobGPSPos){navigator.geolocation.getCurrentPosition(
       pos=>{_mobGPSPos={lat:pos.coords.latitude,lng:pos.coords.longitude};_mobGPSTime=Date.now();renderMobPlan();const btn=document.getElementById('mob-gps-btn');if(btn){btn.textContent='📍 ✓';btn.style.background='#D1FAE5';}},
@@ -765,7 +766,7 @@ async function getDurationMatrix(pts){
   const task=(async()=>{
     let why='error';const ctl=typeof AbortController!=='undefined'?new AbortController():null;const to=ctl?setTimeout(()=>ctl.abort(),20000):0;
     try{
-      const r=await fetch('https://api.openrouteservice.org/v2/matrix/driving-car',{method:'POST',
+      const r=await fetch('https://api.heigit.org/openrouteservice/v2/matrix/driving-car',{method:'POST',
         headers:{'Authorization':key,'Content-Type':'application/json'},signal:ctl?ctl.signal:undefined,
         body:JSON.stringify({locations:points.map(p=>[p.lng,p.lat]),metrics:['duration']})});
       if(r.status===429){why='limit';const ra=+r.headers.get('Retry-After');_orsRetryAfter=Date.now()+(ra>0?Math.min(ra,3600)*1000:10*60000);}
@@ -945,7 +946,7 @@ async function computeMobRoute(opts){
 // Prüft einen openrouteservice-Schlüssel mit einer kleinen Fahrzeit-Abfrage (Luzern ↔ Zürich)
 async function orsTestKey(key){
   try{
-    const r=await fetch('https://api.openrouteservice.org/v2/matrix/driving-car',{method:'POST',
+    const r=await fetch('https://api.heigit.org/openrouteservice/v2/matrix/driving-car',{method:'POST',
       headers:{'Authorization':key,'Content-Type':'application/json'},
       body:JSON.stringify({locations:[[8.3093,47.0502],[8.5417,47.3769]],metrics:['duration']})});
     if(r.status===401||r.status===403)return{ok:false,msg:'Schlüssel ungültig (vollständig kopiert?)'};
@@ -954,7 +955,7 @@ async function orsTestKey(key){
     const d=await r.json();const sec=d.durations&&d.durations[0]&&d.durations[0][1];
     if(!sec)return{ok:false,msg:'unerwartete Antwort'};
     return{ok:true,msg:`Luzern → Zürich ≈ ${Math.round(sec/60)} min Fahrzeit`};
-  }catch(e){return{ok:false,msg:'keine Verbindung zu openrouteservice.org'};}
+  }catch(e){return{ok:false,msg:'keine Verbindung zum Routen-Dienst (api.heigit.org)'};}
 }
 async function setOrsKey(){
   const v=await askText(`Routen-Schlüssel für echte Fahrzeiten (statt Luftlinie)

@@ -33,7 +33,7 @@ if('serviceWorker' in navigator){
 <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.css?v=1.5.3">
 <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.Default.css?v=1.5.3">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
-<link rel="stylesheet" href="css/style.css?v=3.51">
+<link rel="stylesheet" href="css/style.css?v=3.54">
 </head>
 <body>
 <div id="app" style="display:none">
@@ -61,7 +61,7 @@ if('serviceWorker' in navigator){
   <div id="presence-bar" style="display:flex;align-items:center;gap:4px;margin-left:4px"></div>
   <button onclick="toggleDark()" class="hb" title="Dark Mode" style="font-size:14px">🌙</button>
   <button onclick="openGuide()" class="hb" title="Anleitung" style="font-size:14px">❓</button>
-  <span style="font-size:10px;color:rgba(255,255,255,.3);margin:0 4px;user-select:none" title="Version">v3.51</span>
+  <span style="font-size:10px;color:rgba(255,255,255,.3);margin:0 4px;user-select:none" title="Version">v3.54</span>
   <button onclick="doLogout()" class="hb" title="Abmelden" style="font-size:14px" id="logout-btn">⏻</button>
   <button onclick="toggleMobileView()" id="mobile-btn" class="hb" title="Mobile Ansicht" style="font-size:14px">📱</button>
   <div id="more-w" class="admin-only">
@@ -96,7 +96,6 @@ if('serviceWorker' in navigator){
       <button onclick="teamExport();toggleMore()"><i class="ti ti-device-floppy"></i> Notfall-Backup herunterladen</button>
       <label class="mm-lbl" title="Ersetzt alle Daten – Passwort nötig"><i class="ti ti-upload"></i> Backup laden 🔒<input type="file" accept=".json" onchange="loadJSON(this.files[0]);this.value='';toggleMore()" style="display:none"></label>
       <div class="mm-h" style="color:#EF4444">Gefahrenzone 🔒 (Passwort nötig)</div>
-      <button onclick="clearGhostAudits();toggleMore()" style="color:#EF4444"><i class="ti ti-ghost"></i> Ghost-Audits löschen</button>
       <button onclick="clearAllPersons();toggleMore()" style="color:#EF4444"><i class="ti ti-users-minus"></i> Alle Personen löschen</button>
       <button onclick="openReset();toggleMore()" style="color:#EF4444"><i class="ti ti-trash"></i> Alles zurücksetzen</button>
     </div>
@@ -106,8 +105,7 @@ if('serviceWorker' in navigator){
 <div id="tabs">
   <button class="tab on" onclick="setView('map',this)"><i class="ti ti-map"></i> Karte</button>
   <button class="tab" onclick="setView('cal',this)"><i class="ti ti-calendar"></i> KW-Planung</button>
-  <button class="tab" onclick="setView('aud',this)"><i class="ti ti-users"></i> Auditoren</button>
-  <button class="tab" onclick="setView('xl',this)"><i class="ti ti-table"></i> Übersicht</button>
+  <button class="tab" id="tab-aud" onclick="setView('aud',this)"><i class="ti ti-users"></i> Auditoren</button>
   <button class="tab" onclick="setView('pa',this)"><i class="ti ti-user-check"></i> Personen-Audits</button>
 </div>
 <!-- STATS -->
@@ -367,6 +365,7 @@ if('serviceWorker' in navigator){
   </div>
 </div>
 <div id="xl-view"  style="display:none;flex:1;overflow-y:auto;padding:16px;background:#F9FAFB;flex-direction:column">
+  <button class="ui-btn" type="button" style="align-self:flex-start;margin-bottom:12px" onclick="document.getElementById('tab-aud').click()"><i class="ti ti-arrow-left"></i> Zur Auditoren-Übersicht</button>
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
     <h2 style="font-size:15px;font-weight:700;color:var(--tx)">Jahresübersicht 2026 <span id="xl-debug" style="font-size:11px;font-weight:400;color:#6B7280;margin-left:8px"></span></h2>
     <div style="display:flex;gap:6px;align-items:center">
@@ -436,6 +435,7 @@ if('serviceWorker' in navigator){
 
     <!-- PANEL: ÜBERSICHT -->
     <div id="aud-panel-overview">
+      <button class="ui-btn" type="button" style="margin-bottom:12px" onclick="setView('xl',document.getElementById('tab-aud'))"><i class="ti ti-table"></i> Jahresübersicht Baustellen</button>
       <!-- GESAMTÜBERSICHT: alle Auditoren, alle Audit-Arten, wählbarer Monatsbereich -->
       <div class="card" style="margin-bottom:16px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
@@ -806,6 +806,7 @@ if('serviceWorker' in navigator){
   <polygon points="35,65 65,65 60,55 40,55" fill="#E2231A"/>
 </svg>
       <span style="color:#fff;font-size:13px;font-weight:600">Audit Planer</span>
+      <span id="mob-ver" style="color:rgba(255,255,255,.5);font-size:10px" title="Version"></span>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
       <span id="mob-sync" onclick="sbIndicatorClick()" style="font-size:10px;font-weight:600;cursor:pointer"></span>
@@ -993,26 +994,26 @@ if('serviceWorker' in navigator){
 <script src="vendor/leaflet/leaflet.js?v=1.9.4"></script>
 <script src="vendor/markercluster/leaflet.markercluster.js?v=1.5.3"></script>
 <script src="vendor/xlsx/xlsx.full.min.js?v=0.18.5"></script>
-<script src="js/merge.js?v=3.51"></script>
+<script src="js/merge.js?v=3.54"></script>
 <!-- Programm-Logik, nach Themen aufgeteilt (Reihenfolge wichtig: klassische Scripts, gemeinsame globale Funktionen) -->
-<script src="js/app/01-basis.js?v=3.51"></script>
-<script src="js/app/02-karte.js?v=3.51"></script>
-<script src="js/app/03-planen.js?v=3.51"></script>
-<script src="js/app/04-auditoren-ferien.js?v=3.51"></script>
-<script src="js/app/05-personen-audits.js?v=3.51"></script>
-<script src="js/app/06-rapporte.js?v=3.51"></script>
-<script src="js/app/07-kw-planung.js?v=3.51"></script>
-<script src="js/app/08-menue-dialoge.js?v=3.51"></script>
-<script src="js/app/09-handy.js?v=3.51"></script>
-<script src="js/app/10-login-benutzer.js?v=3.51"></script>
-<script src="js/app/11-einstellungen.js?v=3.51"></script>
-<script src="js/app/12-tourguide.js?v=3.51"></script>
-<script src="js/app/13-personal.js?v=3.51"></script>
-<script src="js/app/14-personal-import.js?v=3.51"></script>
-<script src="js/app/15-sync.js?v=3.51"></script>
-<script src="js/app/16-admin-protokoll.js?v=3.51"></script>
-<script src="js/app/17-export-hilfen.js?v=3.51"></script>
-<script src="js/app/18-nutzung-start.js?v=3.51"></script>
+<script src="js/app/01-basis.js?v=3.54"></script>
+<script src="js/app/02-karte.js?v=3.54"></script>
+<script src="js/app/03-planen.js?v=3.54"></script>
+<script src="js/app/04-auditoren-ferien.js?v=3.54"></script>
+<script src="js/app/05-personen-audits.js?v=3.54"></script>
+<script src="js/app/06-rapporte.js?v=3.54"></script>
+<script src="js/app/07-kw-planung.js?v=3.54"></script>
+<script src="js/app/08-menue-dialoge.js?v=3.54"></script>
+<script src="js/app/09-handy.js?v=3.54"></script>
+<script src="js/app/10-login-benutzer.js?v=3.54"></script>
+<script src="js/app/11-einstellungen.js?v=3.54"></script>
+<script src="js/app/12-tourguide.js?v=3.54"></script>
+<script src="js/app/13-personal.js?v=3.54"></script>
+<script src="js/app/14-personal-import.js?v=3.54"></script>
+<script src="js/app/15-sync.js?v=3.54"></script>
+<script src="js/app/16-admin-protokoll.js?v=3.54"></script>
+<script src="js/app/17-export-hilfen.js?v=3.54"></script>
+<script src="js/app/18-nutzung-start.js?v=3.54"></script>
 <!-- ONBOARDING GUIDE MODAL -->
 <div id="guide-bg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:5000;align-items:center;justify-content:center">
   <div style="background:var(--sf);border-radius:16px;width:560px;max-width:95vw;max-height:90vh;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.4);display:flex;flex-direction:column">

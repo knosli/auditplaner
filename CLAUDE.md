@@ -114,7 +114,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Start: zuletzt ERLEDIGTER Stopp (Beleg `mobStopDone`, nie ein gelöschter) > frischer GPS (< 15 min, `_mobGPSTime`) > Startadresse;
   läuft der GPS-Start ab, wird die Route neu ab Ersatzstart gerechnet (`gpsExpired` in `mobAutoRoute`, ohne Ersatz Meldung `warnNoStart`);
   Znüni in `solveMobTimedRoute` wie in `tgSim` (`tg_znueni_through`, Kürzung bis `tg_audit_flex`); `mobRouteValid` prüft
-  Stoppmenge, Kartenpunkte, Uhrzeiten, Dauer. Fahrzeit-Matrix `getDurationMatrix` → `{D,src,why}` (Luftlinie mit Grund; 429-Pause `_orsRetryAfter`, gleiche
+  Stoppmenge, Kartenpunkte, Uhrzeiten, Dauer. Fahrzeit-Matrix `getDurationMatrix` (`api.heigit.org/openrouteservice/v2/matrix`, die alte Adresse api.openrouteservice.org ist seit 24.11.2026 abgeschaltet) → `{D,src,why}` (Luftlinie mit Grund; 429-Pause `_orsRetryAfter`, gleiche
   Anfragen zusammengefasst `_orsMatrixPending`, Matrix voll validiert). Google Maps: `mobOpenMaps` (Einzelziel, ab aktuellem Standort), `mobOpenTourMaps`
   (Mehrstopp in Etappen à `MAPS_STOPS_PER_LINK`, letzte Etappe mit Heimfahrt). Details: `TOURGUIDE_AENDERUNGEN.md`
   Volle Ansicht < 768 px: KW-Wochenansicht Tage untereinander, Detail-Panel `#dp` fixed über der Liste (CSS am Anfang von style.css);
@@ -191,7 +191,7 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   «+ Neue Baustelle» aus Import/Sammelbox/Kundendienst: Personal wird beim Speichern übernommen
   (`piNewSitePending` → `window._newSitePersonal` → `piApplyNewSite` in `saveEntry`); `sbAssign` ebenfalls
 - Admin-Menü (`#more-m`) in Gruppen (Stammdaten, Einsatzlisten & Personal, Auswertung & Protokoll, System, Sicherung, Gefahrenzone).
-  Löschen/Ersetzen für alle (Alles zurücksetzen, Alle Personen, Ghost-Audits, Backup laden, Stand wiederherstellen) verlangt
+  Löschen/Ersetzen für alle (Alles zurücksetzen, Alle Personen, Backup laden, Stand wiederherstellen) verlangt
   das Anmelde-Passwort nochmals: `askAdminPw(was)` (prüft mit eigenem Supabase-Client, Sitzung bleibt)
   Änderungsprotokoll: `mgDescribe` (js/merge.js) liefert pro Änderung Zeilen mit alt → neu und Eintragsnamen (`  + / ~ / −`);
   Anzeige `openAuditLog` mit Filter (Person, Datum, Text)
