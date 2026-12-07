@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "App lokal starten (Port 8080)",
+      "type": "shell",
+      "command": "node tools/dev-server.js 8080",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Tests: Zusammenführung (merge.test.js)",
+      "type": "shell",
+      "command": "node tests/merge.test.js",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Syntax prüfen (js/merge.js, js/app/*.js)",
+      "type": "shell",
+      "command": "node tools/check-syntax.js",
+      "problemMatcher": []
+    }
+  ]
+}

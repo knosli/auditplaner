@@ -1,0 +1,22 @@
+# Betriebssystem / Editor
+.DS_Store
+Thumbs.db
+*.log
+
+# Node (nur für optionale Browser-Tests, wird nicht im Projekt gespeichert)
+node_modules/
+package-lock.json
+playwright-report/
+test-results/
+
+# Echte Daten gehören NIE ins Repository (Personendaten!)
+anliker_backup_*.json
+Personal_Import_*.json
+*.xlsx
+*.xls
+*Einsatzliste*.pdf
+.env
+*.local
+nutzung-auswertung.json
+anliker_lokal_ungesichert_*.json
+REVIEW-*.md
