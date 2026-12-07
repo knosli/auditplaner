@@ -7,7 +7,17 @@
 // nur wenn beide dasselbe Feld geändert haben, gewinnt die eigene (neuere) Änderung.
 
 function mgClone(v){return v===undefined?undefined:JSON.parse(JSON.stringify(v));}
-function mgEq(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+// Gleichheit nach INHALT: Reihenfolge der Schlüssel in Objekten zählt nicht (die Datenbank – z.B. der Admin-Schutz mit jsonb –
+// darf sie umsortieren), Reihenfolge in Listen schon.
+function mgCanon(v){
+  if(Array.isArray(v))return '['+v.map(x=>x===undefined?'null':mgCanon(x)).join(',')+']';
+  if(v!==null&&typeof v==='object'){
+    if(typeof v.toJSON==='function')return mgCanon(v.toJSON());
+    return '{'+Object.keys(v).filter(k=>v[k]!==undefined&&typeof v[k]!=='function').sort().map(k=>JSON.stringify(k)+':'+mgCanon(v[k])).join(',')+'}';
+  }
+  const s=JSON.stringify(v);return s===undefined?'undefined':s;
+}
+function mgEq(a,b){if(a===b)return true;const sa=JSON.stringify(a),sb=JSON.stringify(b);return sa===sb||(sa!==undefined&&sb!==undefined&&sa.length===sb.length&&mgCanon(a)===mgCanon(b));}
 function mgIsObj(v){return v!==null&&typeof v==='object'&&!Array.isArray(v);}
 
 // Liste von Datensätzen mit eindeutiger id?
@@ -228,4 +238,4 @@ function mgSafe(v){
   return v;
 }
 
-if(typeof module!=='undefined')module.exports={mgSafe,mgClone,mgEq,mgMerge,mgMergeAll,mgMergeSet,mgMergeById,mgDescribe};
+if(typeof module!=='undefined')module.exports={mgSafe,mgClone,mgEq,mgCanon,mgMerge,mgMergeAll,mgMergeSet,mgMergeById,mgDescribe};

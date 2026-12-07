@@ -1,6 +1,6 @@
 // Tests für js/merge.js – ausführen mit: node tests/merge.test.js
 const assert=require('assert');
-const {mgMerge,mgMergeAll,mgDescribe,mgSafe}=require('../js/merge.js');
+const {mgMerge,mgMergeAll,mgDescribe,mgSafe,mgEq}=require('../js/merge.js');
 
 let n=0;
 function t(name,fn){fn();n++;console.log('✓ '+name);}
@@ -138,6 +138,14 @@ t('Schutz vor eingeschleustem Code',()=>{
   assert.strictEqual(mgSafe(42),42);
   assert.deepStrictEqual(Object.keys(mgSafe(bad.auditorColors)),['‹b›X‹/b›']);
   assert.deepStrictEqual(mgSafe(mgSafe(bad)),mgSafe(bad)); // zweimal = einmal
+});
+
+t('Datenbank sortiert Schlüssel um (jsonb) → trotzdem gleich, Listen-Reihenfolge zählt',()=>{
+  const a={deptMeta:{customDepts:['A','B'],_usage:{dev:{x:{h:[1,0]}}},z:1}},b={deptMeta:{z:1,_usage:{dev:{x:{h:[1,0]}}},customDepts:['A','B']}};
+  assert.ok(mgEq(a,b));
+  assert.ok(!mgEq({l:['A','B']},{l:['B','A']}));
+  assert.ok(!mgEq({a:1},{a:2}));assert.ok(!mgEq({a:1},{a:1,b:2}));
+  assert.ok(mgEq({a:1,b:undefined},{a:1}));assert.ok(mgEq(undefined,undefined));assert.ok(!mgEq(undefined,null));
 });
 
 console.log(`\n${n} Tests bestanden`);
