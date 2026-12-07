@@ -24,6 +24,11 @@ const res=await pg.evaluate(async()=>{
    const r=sbLostCopy();ok('H3 Kopie übersteht Neuladen (localStorage)',r&&r.vals&&r.vals.data[0].name==='Meine Planung');
    _authUser={email:'b@test.invalid'};ok('H3 anderer Benutzer bekommt sie nicht angeboten',sbLostCopy()===null);
    _authUser=null;sbDropLostCopy();ok('H3 nach Verwerfen weg',!localStorage.getItem('anliker_lost_copy'));}
+  // H3b: Rettungsabfrage nur, wenn eine lokal geänderte Liste wirklich vom Server abweicht (nicht für Nutzungszähler)
+  {const loc={plans:[{id:1}],deptMeta:{customDepts:[],deptMeta:{x:1,_usage:{all:{a:{n:5}}}}}},rem={plans:[{id:1}],deptMeta:{customDepts:[],deptMeta:{x:1,_usage:{all:{a:{n:2}}}}}};
+   ok('H3b nur Nutzungszähler verschieden → keine Abfrage',!sbLostWorth({fields:['deptMeta']},loc,rem)&&!sbLostWorth({},loc,rem));
+   ok('H3b eigene Planung fehlt auf dem Server → Abfrage',sbLostWorth({fields:['plans']},{plans:[{id:1},{id:2}]},{plans:[{id:1}]}));
+   ok('H3b Feldliste: fremde Änderung in nicht geänderter Liste → keine Abfrage',!sbLostWorth({fields:['plans']},{plans:[{id:1}],ferien:[]},{plans:[{id:1}],ferien:[{id:9}]}));}
   // H6: Spalte vorhanden aber NULL → leerer Wert, Änderung als verworfen erkannt
   {const oF=ferien,oB=sbBase;ferien=[{id:1,auditor:'X',von:'2030-01-01',bis:'2030-01-02'}];sbBase={ferien:[]};
    const vals={ferien:mgClone(ferien)};const act=sbAcceptWritten(vals,{ferien:null});
