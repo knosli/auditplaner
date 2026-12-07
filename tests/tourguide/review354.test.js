@@ -113,7 +113,7 @@ const res=await pg.evaluate(async()=>{
    const base={D:mk(2,10),dur:new Map([[1,60]]),fixT:new Map([[1,ls-55]]),loc:new Map(),persN:new Map(),days:[{ds:'2026-12-08',events:[]}]};
    _tgCalc={...base,cache:new Map(),fixDur:new Set()};const a=tgSim([{t:'bs',node:1}]);
    _tgCalc={...base,cache:new Map(),fixDur:new Set([1])};const b2=tgSim([{t:'bs',node:1}]);
-   ok('C1 normale Dauer wird vor dem Mittag gekürzt',a.sched[0].short>0.5);ok('C2 fest erfasste Dauer nie gekürzt',!(b2.sched[0].short>0.5));}
+   ok('C1 normale Dauer wird vor dem Mittag gekürzt',a.sched[0].short>0.5);ok('C2 fest erfasste Dauer wird ebenfalls gekürzt (Entscheid 2026-12-07)',b2.sched[0].short>0.5);}
   {const cur=dateToKW(today()),cy=isoYear(today()),tk=kwNum(cur+1),ty=kwYear(cur+1),pv=kwNum(cur-1),py=kwYear(cur-1),p2=kwNum(cur-2),p2y=kwYear(cur-2);
    ok('D1 Personal aktuelle + Vorwoche → vorläufig',tgPersonalState({personalHistory:[{kw:cur,year:cy,count:5},{kw:pv,year:py,count:4}]},tk,ty)==='prov');
    ok('D2 ohne Liste der aktuellen Woche → kein Vorschlag',!['prov','ok'].includes(tgPersonalState({personalHistory:[{kw:pv,year:py,count:5},{kw:p2,year:p2y,count:4}],lastPersonalKW:pv,lastPersonalCount:5},tk,ty)));}

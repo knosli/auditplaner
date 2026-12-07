@@ -136,8 +136,8 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Planungen der Tage, Besuchstag, Bauferien, Ferien, Doppelplanung in der KW) – bei Problemen nichts übernehmen; Verschieben nur auf zulässige Tage (`tgMayDay`);
   neue Berechnung macht den alten Vorschlag sofort ungültig, überholte Berechnungen brechen ab (`_tgRun`).
   Nutzer-Entscheide 2026-12: nahe Baustellen um feste Termine haben Vorrang vor lange roten (`tg_force_days` = darf allein eine
-  neue Gegend eröffnen); Gelbe nur ohne Überzeit (`tryDay`); fest erfasste Dauer `e.zeitbedarf` nie kürzen (`_tgCalc.fixDur`,
-  Handy `stop.fixDur`); «vorläufig» nur mit Personal in der AKTUELLEN Woche (`tgPersonalState`).
+  neue Gegend eröffnen); Gelbe nur ohne Überzeit (`tryDay`); fest erfasste Dauer `e.zeitbedarf` darf wie jede andere um `tg_audit_flex` gekürzt werden
+  (Entscheid 2026-12-07; `_tgCalc.fixDur`/`stop.fixDur` bleiben nur als Info); «vorläufig» nur mit Personal in der AKTUELLEN Woche (`tgPersonalState`).
   Tourvorschau oben mit Kurzfassung (eingeplant / offen / zu entscheiden); «Letzte Übernahme rückgängig» (`tgLastApply`,
   `tgUndoApply`, `#tg-undo`) entfernt nur die damals erzeugten Planungen. Arbeitsliste «Diese Woche klären» (`openWeekTodo`/
   `weekTodoItems` in 08-menue-dialoge: rot ungeplant, ohne Kartenpunkt, fehlende Einsatzlisten, Fixtermin-Konflikte). Auswahl in `tgCompute`: nur rot/orange,

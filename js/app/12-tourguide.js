@@ -165,7 +165,7 @@ function tgSim(items){
         if(need()){const ls=Math.max(t,W0);wait+=ls-t;takeLunch(ii,ls);t=ls+LD;}
         if(t+tr<BE){wait+=BE-(t+tr);t=BE-tr;}
       }
-      let du0=it.t==='bs'?R.dur.get(it.node):it.ev.dur,joint=false;const af=it.t==='bs'&&!(R.fixDur&&R.fixDur.has(it.node))?AF:0;   // fest erfasste Dauer (zeitbedarf) nie kürzen
+      let du0=it.t==='bs'?R.dur.get(it.node):it.ev.dur,joint=false;const af=it.t==='bs'?AF:0;   // auch fest erfasste Dauer (zeitbedarf) darf um tg_audit_flex gekürzt werden (Nutzer-Entscheid 2026-12-07)
       {const k=it.t==='bs'&&R.loc?R.loc.get(it.node):null;
        if(k&&k===gKey){const p=R.persN.get(it.node);du0=Math.max(0,tgMinForCount(gPers+p)-gDur);gPers+=p;gDur+=du0;joint=true;}
        else if(k){gKey=k;gPers=R.persN.get(it.node);gDur=du0;}else gKey=null;}
