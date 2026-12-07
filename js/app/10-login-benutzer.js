@@ -165,10 +165,10 @@ async function doChangePw(){
 async function doLogout(){
   if(!await askConfirm('Wirklich abmelden?',{ok:'Abmelden'}))return;
   // Auch OHNE Verbindung prüfen: lokale, noch nicht bestätigte Änderungen (Merker anliker_sb_sync bzw. Speichern läuft)
-  const offlinePending=!sbConnected&&(!!saveT||!!(sbSyncInfo()||{}).pending);
+  const offlinePending=!sbConnected&&(!!saveT||sbPendingMem||!!sbLocalErr||!!(sbSyncInfo()||{}).pending);
   if(offlinePending||(sbConnected&&(saveT||sbHasPending()||sbSync.state==='error'))){
     if(sbConnected){saveNow();await new Promise(r=>setTimeout(r,1500));}else if(saveT){clearTimeout(saveT);saveT=null;saveLocal();}
-    if(offlinePending||sbHasPending()){
+    if(offlinePending||sbHasPending()||(sbLocalErr&&sbPendingMem)){
       // Rettung: Sicherungsdatei anbieten, bevor die lokale Kopie beim Abmelden gelöscht wird
       const r=await uiDialog({msg:'Einige Änderungen sind noch nicht im Team gespeichert (keine Verbindung?). Beim Abmelden werden sie von diesem Gerät gelöscht.'+String.fromCharCode(10,10)+'Tipp: Erst eine Sicherungsdatei herunterladen und dem Admin geben, oder angemeldet bleiben, bis die Verbindung wieder da ist.',ok:'Trotzdem abmelden',cancel:'Angemeldet bleiben',extra:'💾 Sicherungsdatei',danger:true});
       if(r==='extra'){sbRescueDownload();return;}
@@ -185,6 +185,7 @@ Zuerst Admin → Anleitung & SQL → Skript ausführen lassen. Trotzdem abmelden
   if(sbAuth)await sbAuth.auth.signOut();
   // Daten nicht auf dem Gerät zurücklassen (nach dem nächsten Login kommen sie vom Server)
   try{LOCAL_DATA_KEYS.forEach(k=>localStorage.removeItem(k));}catch(e){}
+  try{sessionStorage.removeItem('ap_tg_last');tgLastApply=null;}catch(e){}
   currentUser='';localStorage.removeItem(USER_KEY);
   localStorage.removeItem('anliker_admin');localStorage.removeItem('anliker_sec_admin');
   location.reload();

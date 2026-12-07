@@ -186,7 +186,9 @@ function openMaps(entries){
 // Startadresse gehört der Person, die sie erfasst hat (gemeinsam benutzte Geräte): für andere Benutzer gibt es keine.
 // Ältere Einträge ohne Besitzer übernimmt der nächste angemeldete Benutzer.
 function startAddr(){try{const a=localStorage.getItem('audit_start')||'';if(!a)return'';const o=localStorage.getItem('audit_start_owner');
-  if(o===null){if(currentUser)localStorage.setItem('audit_start_owner',currentUser);return a;}return o===currentUser?a:'';}catch(e){return'';}}
+  // Alte Adresse ohne Eigentümer (vor v3.56): niemandem zuordnen – auf gemeinsam genutzten Geräten wäre sonst unklar, wem sie gehört.
+  // Wer sie braucht, gibt sie einmal neu ein (setStart). Review v3.61 M4.
+  if(o===null||!currentUser)return'';return o===currentUser?a:'';}catch(e){return'';}}
 async function setStart(){const c=startAddr()||'';const v=await askText('Startadresse für Routenplanung:',c);if(v!==null){localStorage.setItem('audit_start',v.trim());localStorage.setItem('audit_start_owner',currentUser||'');['audit_start_geo_for','audit_start_lat','audit_start_lng'].forEach(k=>localStorage.removeItem(k));showToast(v.trim()?`📍 ${v}`:'Startadresse gelöscht',3000);}}
 
 
@@ -214,7 +216,7 @@ renderMarkers();renderList();
 function getAvailableYears(){
   const years=new Set();
   const curYr=new Date().getFullYear();
-  years.add(curYr);
+  years.add(curYr);years.add(isoYear(today()));   // 1.1.2027 gehört noch zu KW 53/2026
   data.forEach(e=>(e.auditHistory||[]).forEach(h=>{if(h.date)years.add(parseInt(h.date.slice(0,4)));} ));
   // Jahresübersicht rechnet in ISO-Wochenjahren: auch Jahre von Planungen und das ISO-Jahr von Audits am Jahreswechsel anbieten
   data.forEach(e=>(e.auditHistory||[]).forEach(h=>{if(h.date)years.add(isoYear(h.date));}));
@@ -228,7 +230,8 @@ function buildYearSelects(){
   ['aud-year','xl-year'].forEach(id=>{
     const el=document.getElementById(id);
     if(!el)return;
-    const cur=+el.value||curYr;
+    // Jahresübersicht rechnet in ISO-Wochenjahren: erste Anzeige = Wochenjahr von heute; bewusste Wahl bleibt
+    const cur=+el.value||(id==='xl-year'?isoYear(today()):curYr);
     el.innerHTML=years.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('');
   });
 }

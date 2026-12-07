@@ -164,10 +164,10 @@ function renderXL(){
     return`<th style="${thS}${isCur?';background:#DBEAFE;color:#1D4ED8':''};width:26px;min-width:26px">${kw}</th>`;
   }).join('');
   document.getElementById('xl-head').innerHTML=`<tr>
-    <th style="${thS};text-align:left;min-width:170px;position:sticky;left:0;z-index:4;background:#F3F4F6">Baustelle</th>
-    <th style="${thS};min-width:90px;position:sticky;left:170px;z-index:4;background:#F3F4F6">Abteilung</th>
-    <th style="${thS};min-width:55px;position:sticky;left:260px;z-index:4;background:#F3F4F6">PrV</th>
-    <th style="${thS};min-width:70px;position:sticky;left:315px;z-index:4;background:#F3F4F6">BC</th>
+    <th class="xl-s1" style="${thS};text-align:left;min-width:170px;position:sticky;left:0;z-index:4;background:#F3F4F6">Baustelle</th>
+    <th class="xl-s2" style="${thS};min-width:90px;position:sticky;left:170px;z-index:4;background:#F3F4F6">Abteilung</th>
+    <th class="xl-s2" style="${thS};min-width:55px;position:sticky;left:260px;z-index:4;background:#F3F4F6">PrV</th>
+    <th class="xl-s2" style="${thS};min-width:70px;position:sticky;left:315px;z-index:4;background:#F3F4F6">BC</th>
     ${kwH}</tr>`;
   // Use reduce to track lastDept and rowIndex across rows
   let rowIdx=0;
@@ -195,10 +195,10 @@ function renderXL(){
     const rb=e.paused?'opacity:.55':'';
     const sB=`padding:3px 6px;border:1px solid #e5e7eb;font-size:11px;background:${zebraColor};position:sticky;z-index:1`;
     acc.html+=`<tr style="${rb}">
-      <td style="${sB};left:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;max-width:170px" title="${escH(e.name)}">${e.type==='werkhof'?'🏠 ':e.type==='gu'?'◆ ':''}${escH(e.name)}${e.paused?' ⏸':''}</td>
-      <td style="${sB};left:170px;color:#6B7280;font-size:10px;max-width:90px;overflow:hidden;text-overflow:ellipsis">${escH((e.dept||'').split(' + ')[0].replace('Niederlassung ','NL ').replace('Erneuerungsbau ','EB ').replace('Hochbau ','HB '))}</td>
-      <td style="${sB};left:260px;color:#6B7280;font-size:10px">${escH(e.prv||'')}</td>
-      <td style="${sB};left:315px;color:#6B7280;font-size:10px">${escH(e.bc||'')}</td>
+      <td class="xl-s1" style="${sB};left:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;max-width:170px" title="${escH(e.name)}">${e.type==='werkhof'?'🏠 ':e.type==='gu'?'◆ ':''}${escH(e.name)}${e.paused?' ⏸':''}</td>
+      <td class="xl-s2" style="${sB};left:170px;color:#6B7280;font-size:10px;max-width:90px;overflow:hidden;text-overflow:ellipsis">${escH((e.dept||'').split(' + ')[0].replace('Niederlassung ','NL ').replace('Erneuerungsbau ','EB ').replace('Hochbau ','HB '))}</td>
+      <td class="xl-s2" style="${sB};left:260px;color:#6B7280;font-size:10px">${escH(e.prv||'')}</td>
+      <td class="xl-s2" style="${sB};left:315px;color:#6B7280;font-size:10px">${escH(e.bc||'')}</td>
       ${cells}</tr>`;
     return acc;
   },{html:'',lastDept:''});

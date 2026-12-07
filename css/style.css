@@ -356,3 +356,7 @@ body.dark .adm-note{background:#422006;color:#FDE68A}
 .adm-tbl{width:100%;border-collapse:collapse;font-size:12px}
 .adm-tbl td,.adm-tbl th{border-bottom:1px solid var(--bd);padding:6px;text-align:left;vertical-align:top;color:var(--tx)}
 .adm-tbl td.sum{white-space:pre-line;color:var(--tx2)}
+
+/* Jahresübersicht am Handy (Review v3.61 M9): nur die Baustelle bleibt fixiert, schmaler – sonst sind keine Wochen sichtbar */
+@media(max-width:767px){#xl-head .xl-s2,#xl-body .xl-s2{position:static!important}
+  #xl-head .xl-s1,#xl-body .xl-s1{min-width:110px!important;max-width:110px!important;width:110px}}

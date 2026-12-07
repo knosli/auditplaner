@@ -397,7 +397,8 @@ function weekTodoItems(){
       beratPlan.filter(p=>p.date===ds&&p.auditor===a&&planTimeMin(p)!=null).forEach(p=>{const e=data.find(x=>x.id===p.bsId);items.push({t:planTimeMin(p),d:S('tg_fixed_berat'),l:'Beratung '+(e?e.name:'')});});
       rapporte.filter(r=>r.date===ds&&(r.auditor===a||(r.auditors||[]).includes(a))&&planTimeMin(r)!=null).forEach(r=>items.push({t:planTimeMin(r),d:+r.dur||60,l:r.type||'Rapport'}));
       items.sort((x,y)=>x.t-y.t);
-      for(let k=1;k<items.length;k++){const p0=items[k-1],p1=items[k];if(p1.t<p0.t+p0.d)out.push({grp:'fix',txt:`${escH(a)} · ${['So','Mo','Di','Mi','Do','Fr','Sa'][parseDate(ds).getDay()]} ${fd(ds)}: <b>${escH(p0.l)}</b> ${tgHM(p0.t)} (${p0.d} min) überschneidet <b>${escH(p1.l)}</b> ${tgHM(p1.t)}`,act:`weekTodoGo('kw','${ds}')`,btn:'In KW-Planung'});}
+      // mit dem am längsten laufenden Termin vergleichen (A 8–11 überschneidet B 9:00 UND C 10:00)
+      let run=items[0];for(let k=1;k<items.length;k++){const p0=run,p1=items[k];if(p1.t+p1.d>run.t+run.d)run=p1;if(p1.t<p0.t+p0.d)out.push({grp:'fix',txt:`${escH(a)} · ${['So','Mo','Di','Mi','Do','Fr','Sa'][parseDate(ds).getDay()]} ${fd(ds)}: <b>${escH(p0.l)}</b> ${tgHM(p0.t)} (${p0.d} min) überschneidet <b>${escH(p1.l)}</b> ${tgHM(p1.t)}`,act:`weekTodoGo('kw','${ds}')`,btn:'In KW-Planung'});}
     });}
   return out;
 }
