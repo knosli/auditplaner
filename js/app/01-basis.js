@@ -315,6 +315,16 @@ function backupCheck(p){
     if(!Array.isArray(p[f]))return`Feld «${f}» ist keine Liste`;
     const i=p[f].findIndex(x=>!isObj(x));if(i>=0)return`Feld «${f}», Eintrag ${i+1}: kein gültiger Eintrag`;
   }
+  // Unterstrukturen der Baustellen, die die App direkt als Liste/Objekt verwendet (fehlend = erlaubt, ältere Backups)
+  for(let i=0;i<p.data.length;i++){const e=p.data[i],w=`Feld «data», Eintrag ${i+1}${e&&e.name?' ('+String(e.name).slice(0,40)+')':''}`;
+    for(const k of ['auditHistory','personalHistory','beratungen']){if(e[k]==null)continue;
+      if(!Array.isArray(e[k]))return`${w}: «${k}» ist keine Liste`;
+      const j=e[k].findIndex(x=>!isObj(x));if(j>=0)return`${w}: «${k}», Eintrag ${j+1} ungültig`;}
+    for(const k of ['pspAliases','nameAliases'])if(e[k]!=null&&!(Array.isArray(e[k])&&e[k].every(x=>typeof x==='string')))return`${w}: «${k}» ist keine Textliste`;
+    if(e.fixVisit!=null&&!(isObj(e.fixVisit)&&(e.fixVisit.days==null||Array.isArray(e.fixVisit.days))))return`${w}: «fixVisit» hat ein ungültiges Format`;
+    for(const k of ['lat','lng'])if(e[k]!=null&&e[k]!==''&&!Number.isFinite(+e[k]))return`${w}: «${k}» ist keine Zahl`;
+    for(const k of ['name','dept','addr','psp'])if(e[k]!=null&&typeof e[k]!=='string'&&typeof e[k]!=='number')return`${w}: «${k}» ist kein Text`;
+  }
   if(p.auditors!=null&&!(Array.isArray(p.auditors)&&p.auditors.every(a=>typeof a==='string')))return'Feld «auditors» ist keine Namensliste';
   for(const f of ['auditorMeta','auditorColors'])if(p[f]!=null&&!isObj(p[f]))return`Feld «${f}» hat ein ungültiges Format`;
   if(p.deptMeta!=null){
@@ -336,7 +346,11 @@ async function loadJSON(file,fromModal=false){if(!file)return;if(!await askAdmin
   const before=mgClone(sbCollect()),tlogBefore=tlog;
   try{for(const f in vals){const v=mgSafe(mgClone(vals[f]));try{SB_FIELDS[f].set(v);}catch(ex){throw new Error(`Feld «${f}»: ${ex.message}`);}}if(Array.isArray(p.tlog))tlog=mgSafe(p.tlog);}
   catch(ex){for(const f in before){try{SB_FIELDS[f].set(before[f]);}catch(e2){}}tlog=tlogBefore;if(st)st.textContent='⚠ '+ex.message;showToast('⚠ Sicherung nicht geladen: '+ex.message,6000);return;}
-  if(st)st.textContent=`✓ ${data.length} Baustellen, ${plans.length} Planungen`;saveNow();sbRefreshUI();buildCalBS();if(fromModal)setTimeout(closeModal,1400);else showToast('✓ Sicherung geladen',2500);
+  // Probe-Anzeige VOR dem Speichern: scheitert sie an einem Feld, das die Prüfung nicht kennt → alter Stand, kein Speichern, kein Sync
+  try{sbRefreshUI();if(typeof renderXL==='function')renderXL();}
+  catch(ex){for(const f in before){try{SB_FIELDS[f].set(before[f]);}catch(e2){}}tlog=tlogBefore;try{sbRefreshUI();}catch(e3){}
+    const m='Die Daten lassen sich nicht anzeigen ('+ex.message+')';if(st)st.textContent='⚠ '+m;showToast('⚠ Sicherung nicht geladen: '+m,6000);return;}
+  if(st)st.textContent=`✓ ${data.length} Baustellen, ${plans.length} Planungen`;saveNow();buildCalBS();if(fromModal)setTimeout(closeModal,1400);else showToast('✓ Sicherung geladen',2500);
 };r.readAsText(file);}
 
 

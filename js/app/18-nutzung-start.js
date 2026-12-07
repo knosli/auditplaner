@@ -1,15 +1,18 @@
 // ═══ NUTZUNG & ARBEITSABLAUF (anonym) ═══
 // Zählt Klicks auf Knöpfe/Auswahlen (Schlüssel = aufgerufene Funktion, z.B. «setView:cal») und Arbeitsschritte
 // («wf:…», z.B. Planung erstellt, Audit bestätigt) mit Wochentag und Stunde, bei Planungen die Vorlaufzeit.
-// Ohne Namen: pro Gerät eine Zufalls-ID. Gesammelt in deptMeta._usage.dev[geraet][schluessel]={n,wd[7],h[24],l,ld[3]},
-// alle 5 Minuten (und beim Verlassen) gespeichert. Auswertung: Admin → «Nutzung & Arbeitsablauf».
+// Ohne Namen und (seit v3.64, Nutzer-Entscheid) ohne Gerätekennung: nur gemeinsame Gesamtzahlen in deptMeta._usage.all[schluessel]=
+// {n,wd[7],l,ld[3]}, alle 5 Minuten (und beim Verlassen) gespeichert. Ältere Werte pro Gerät (deptMeta._usage.dev) bleiben erhalten
+// und werden mitgezählt, aber nicht mehr ergänzt. Auswertung: Admin → «Nutzung & Arbeitsablauf».
 let _usagePending={};
 const USAGE_SKIP=/^(toggleMore|event|close|hide|stopPropagation|preventDefault|if|return)/;
-function usageDev(){let d=null;try{d=localStorage.getItem('ap_usage_dev');if(!d){d='g'+Math.random().toString(36).slice(2,8);localStorage.setItem('ap_usage_dev',d);}}catch(e){}return d||'g0';}
+try{localStorage.removeItem('ap_usage_dev');}catch(e){}   // Gerätekennung wird nicht mehr verwendet
+// Nur bei diesen Funktionen ist das erste Text-Argument ein fester Code der Oberfläche (z.B. setView('cal')); sonst nur der Funktionsname
+const USAGE_ARG_FN=new Set(['statFlt','setView','setAudTab','setPATab','rpeAction','popAct','pfSelChange','showF','setSettingsTab','setPlanMode','setMPMode','setMobTab','setCalView','mobAuditMode']);
 function usageAdd(key,label,ld){
   try{
     const now=new Date(),wd=(now.getDay()+6)%7,h=now.getHours();
-    const u=_usagePending[key]||(_usagePending[key]={n:0,wd:[0,0,0,0,0,0,0],h:Array(24).fill(0),l:''});
+    const u=_usagePending[key]||(_usagePending[key]={n:0,wd:[0,0,0,0,0,0,0],l:''});
     u.n++;u.wd[wd]++;   // Tageszeit (h) wird seit v3.57 nicht mehr erfasst (nicht nötig); alte Werte bleiben im Format
     if(label&&!u.l)u.l=String(label).replace(/\s+/g,' ').trim().slice(0,50);
     if(ld!=null){u.ld=u.ld||[0,0,0];u.ld[Math.max(0,Math.min(2,ld))]++;}
@@ -25,7 +28,7 @@ function usageKeyOf(el,attr){
   const re=/(?<![\w$.])([A-Za-z_$][\w$]*)\(\s*(?:'([^'\\]{1,24})')?/g;let m;
   // Feste Ereignisnamen: Funktionsname, dazu das erste Text-Argument NUR, wenn es ein kurzer Code ist (z.B. 'cal', 'plan'),
   // nie Namen/Adressen/Arbeitsdaten (Grossbuchstabe am Anfang, Leerzeichen usw.)
-  while((m=re.exec(code))){if(USAGE_SKIP.test(m[1]))continue;return m[1]+(m[2]&&/^[a-z][a-zA-Z0-9_]{0,15}$/.test(m[2])?':'+m[2]:'');}
+  while((m=re.exec(code))){if(USAGE_SKIP.test(m[1]))continue;return m[1]+(m[2]&&USAGE_ARG_FN.has(m[1])&&/^[a-z][a-zA-Z0-9_]{0,15}$/.test(m[2])?':'+m[2]:'');}
   return null;
 }
 // Keine Beschriftung aus dem Bildschirm übernehmen (kann Baustellen-, Personen- oder Ortsnamen enthalten): nur die feste Element-ID
@@ -35,11 +38,11 @@ document.addEventListener('change',ev=>{try{const el=ev.target;if(!el||!el.getAt
 function usageFlush(){
   try{
     if(!Object.keys(_usagePending).length||!currentUser||typeof deptMeta==='undefined'||!deptMeta)return;
-    const U=deptMeta._usage=deptMeta._usage||{since:today(),dev:{}};U.dev=U.dev||{};
-    const D=U.dev[usageDev()]=U.dev[usageDev()]||{};
+    const U=deptMeta._usage=deptMeta._usage||{since:today()};
+    const D=U.all=U.all||{};
     Object.entries(_usagePending).forEach(([k,p])=>{
-      const t=D[k]||(D[k]={n:0,wd:[0,0,0,0,0,0,0],h:Array(24).fill(0),l:''});
-      t.n+=p.n;p.wd.forEach((v,i)=>t.wd[i]=(t.wd[i]||0)+v);p.h.forEach((v,i)=>t.h[i]=(t.h[i]||0)+v);if(p.l&&!t.l)t.l=p.l;
+      const t=D[k]||(D[k]={n:0,wd:[0,0,0,0,0,0,0],l:''});
+      t.n+=p.n;p.wd.forEach((v,i)=>t.wd[i]=(t.wd[i]||0)+v);if(p.l&&!t.l)t.l=p.l;
       if(p.ld){t.ld=t.ld||[0,0,0];p.ld.forEach((v,i)=>t.ld[i]+=v);}
     });
     _usagePending={};saveDepts();
@@ -51,7 +54,7 @@ const USAGE_WF_LABEL={'wf:plan:panel':'Audit geplant (Detail-Panel)','wf:plan:mu
 function usageAgg(){
   const U=(deptMeta&&deptMeta._usage)||{dev:{}};const out={};
   // eigene, noch nicht gespeicherte Klicks mitzählen
-  const devs=Object.values(U.dev||{}).concat([_usagePending]);
+  const devs=Object.values(U.dev||{}).concat([U.all||{},_usagePending]);
   devs.forEach(D=>Object.entries(D||{}).forEach(([k,t])=>{
     const o=out[k]||(out[k]={n:0,wd:[0,0,0,0,0,0,0],h:Array(24).fill(0),l:'',ld:[0,0,0]});
     o.n+=t.n||0;(t.wd||[]).forEach((v,i)=>o.wd[i]+=v||0);(t.h||[]).forEach((v,i)=>o.h[i]+=v||0);if(t.l&&!o.l)o.l=t.l;(t.ld||[]).forEach((v,i)=>o.ld[i]+=v||0);
@@ -73,7 +76,7 @@ function renderUsage(){
   document.querySelectorAll('[onclick],[onchange]').forEach(x=>{if(x.closest('#usage-body'))return;['onclick','onchange'].forEach(a=>{if(!x.getAttribute(a))return;const k=usageKeyOf(x,a);if(k&&!seen.has(k)&&!never.has(k))never.set(k,usageLabelOf(x)||k);});});
   const tbl=(list,lead)=>`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px;color:var(--tx)"><thead><tr style="color:var(--tx3);text-align:left"><th style="padding:4px">Funktion</th><th style="padding:4px;text-align:right">Anzahl</th><th style="padding:4px">Wochentage</th><th style="padding:4px">meist</th>${lead?'<th style="padding:4px">Vorlauf (diese / nächste / spätere Woche)</th>':''}</tr></thead><tbody>${list.map(([k,o])=>`<tr style="border-top:1px solid var(--bd)"><td style="padding:4px">${escH(USAGE_WF_LABEL[k]||o.l||k)}<div style="font-size:9px;color:var(--tx3)">${escH(k)}</div></td><td style="padding:4px;text-align:right;font-weight:700">${o.n}</td><td style="padding:4px">${bars(o.wd)}</td><td style="padding:4px;white-space:nowrap">${peak(o.h)}</td>${lead?`<td style="padding:4px">${o.ld.some(Boolean)?o.ld.join(' / '):'–'}</td>`:''}</tr>`).join('')||'<tr><td colspan="5" style="padding:6px;color:var(--tx3)">Noch keine Daten.</td></tr>'}</tbody></table></div>`;
   const shownBtn=_usageShowAll?btn:btn.slice(0,25);
-  el.innerHTML=`<p style="font-size:12px;color:var(--tx2)">Gezählt seit <b>${A.since?fd(A.since):'heute'}</b> · ${A.devN} Gerät(e) · ohne Namen. Wird alle 5 Minuten gespeichert. Nach 3–4 Wochen zeigt die Liste, welche Funktionen nie oder selten gebraucht werden und wann im Team was gemacht wird.</p>
+  el.innerHTML=`<p style="font-size:12px;color:var(--tx2)">Gezählt seit <b>${A.since?fd(A.since):'heute'}</b> · gemeinsame Gesamtzahlen, ohne Namen und ohne Gerätekennung. Wird alle 5 Minuten gespeichert. Nach 3–4 Wochen zeigt die Liste, welche Funktionen nie oder selten gebraucht werden und wann im Team was gemacht wird.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
       <button type="button" class="ui-btn ui-btn-pri" onclick="usageCopy()">📋 Auswertung kopieren</button>
       <button type="button" class="ui-btn" onclick="usageReset()">↺ Zähler zurücksetzen</button>
@@ -87,14 +90,14 @@ function renderUsage(){
     </details>`;
 }
 function usageCopy(){
-  const A=usageAgg();const lines=['Nutzung seit '+(A.since||'?')+', Geräte: '+A.devN];
+  const A=usageAgg();const lines=['Nutzung seit '+(A.since||'?')];
   Object.entries(A.rows).sort((a,b)=>b[1].n-a[1].n).forEach(([k,o])=>lines.push([k,USAGE_WF_LABEL[k]||o.l,o.n,'wd='+o.wd.join(','),'h='+o.h.map((v,i)=>v?i+':'+v:'').filter(Boolean).join(' '),o.ld.some(Boolean)?'vorlauf='+o.ld.join('/'):''].join(' | ')));
   const t=lines.join('\n');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>showToast('📋 Auswertung kopiert',2000)).catch(()=>uiDialog({msg:t}));
 }
 async function usageReset(){
   if(!await askConfirm('Alle Nutzungszähler zurücksetzen? Die Zählung beginnt dann neu.',{ok:'Zurücksetzen'}))return;
-  deptMeta._usage={since:today(),dev:{}};_usagePending={};saveDepts();renderUsage();
+  deptMeta._usage={since:today(),all:{}};_usagePending={};saveDepts();renderUsage();
 }
 // ═══ RENDER ALL ═══
 function renderAll(){renderMarkers();renderList();updateStats();renderTL();updatePAPanelBadge();if(curView==='cal'){renderCalSB();renderKW();}if(curView==='aud'){renderAuditors();renderFerList();renderWunschFerien();renderPA();}}

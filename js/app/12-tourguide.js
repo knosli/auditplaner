@@ -64,7 +64,9 @@ function tgPersonalState(e,targetKW,targetYear){
   if(a&&a.m<curMon&&Math.round((tm-a.m)/W)<=2&&a.count>0)return'stale';
   if(a&&Math.round((tm-a.m)/W)<=2){
     if(a.count===0)return'zero';
-    if(b&&Math.round((a.m-b.m)/W)===1&&b.count>0)return'prov';
+    // ausdrücklich: Personal in der AKTUELLEN Woche nachgewiesen (zwei künftige Listen allein genügen nicht, Review v3.61 M7)
+    const cur=hist.find(x=>x.m===curMon);
+    if(b&&Math.round((a.m-b.m)/W)===1&&b.count>0&&cur&&cur.count>0)return'prov';
   }
   if(e.lastPersonalKW===undefined||e.lastPersonalCount===undefined||e.lastPersonalCount===null)return'unknown';
   return'stale';
@@ -260,6 +262,18 @@ function tgPlanDay(d,bsNodes){
 }
 let _tg=null,_tgCalc=null,_tgRun=0;   // _tgRun: Zähler der Berechnungen – nur die jüngste darf ihr Ergebnis zeigen
 // Auswahl im Tourguide-Fenster als Text (Auditor|KW|Tage) – ein Vorschlag gilt nur für genau diese Auswahl
+// Fingerabdruck der Tage (H5/M5): eigene Planungen inkl. Uhrzeit (auch verwaiste), Termine (Zeit, Dauer, Ort) – vor und nach der Berechnung gleich gelesen
+function tgDaysSig(aud,dayDates){
+  return dayDates.map(ds=>JSON.stringify([
+    plans.filter(p=>p.date===ds&&p.auditor===aud).map(p=>[String(p.id),p.bsId,p.time||'']).sort((a,b)=>a[0].localeCompare(b[0])),
+    tgDayEvents(aud,ds).map(ev=>[ev.kind,ev.label,ev.time??null,ev.dur,ev.lat??null,ev.lng??null])]));
+}
+// Fingerabdruck der vorgeschlagenen Baustellen: Personal der Woche, Dauer, Besuchsfenster, Kartenpunkt
+function tgCandSig(ids,kw){
+  const k=kwNum(kw),y=kwYear(kw);
+  return new Map(ids.map(id=>{const e=data.find(x=>x.id===id);if(!e)return[id,'-'];const h=persForKW(e,k,y);
+    return[id,JSON.stringify([h?h.count:null,e.lastPersonalCount??null,e.zeitbedarf||null,e.fixVisit||null,e.lat,e.lng,status(e)])];}));
+}
 function tgSelSig(){return[document.getElementById('tg-aud').value,document.getElementById('tg-kw').value,[...document.querySelectorAll('#tg-days input:checked')].map(x=>x.value).join(',')].join('|');}
 async function tgCompute(){
   const aud=document.getElementById('tg-aud').value;
@@ -275,6 +289,7 @@ async function tgCompute(){
   const home=await tgHomeFor(aud);if(stale())return;
   if(!home){box.innerHTML='<div style="padding:14px;color:#B45309;font-size:12px">⚠ Keine Startadresse für '+escH(aud)+'. Bitte in «Auditoren verwalten» hinterlegen.</div>';return;}
   const ks=kwToDate(kw);const dayDates=days.map(di=>rpAddDays(ks,di));
+  const daysSig=tgDaysSig(aud,dayDates);
   const ownPlans=dayDates.map(ds=>plans.filter(p=>p.date===ds&&p.auditor===aud));
   const geoOK=o=>!!o&&Number.isFinite(+o.lat)&&Number.isFinite(+o.lng)&&!!+o.lat&&!!+o.lng;
   // Planungen, deren Baustelle gelöscht wurde, gibt es nicht mehr als Besuch: sie werden gemeldet, aber nicht gerechnet
@@ -299,6 +314,7 @@ async function tgCompute(){
   const noPers=[];
   const noGeo=[],bfList=[],provIds=new Set();
   const cands=tgCandidates(aud,kw,noPers,dayDates,noGeo,bfList,provIds);
+  const candSig=tgCandSig(cands.map(x=>x.e.id),kw);
   const fixedAll=[...new Set(fixedPlans.flat())];
   const evPts=events.flat().filter(ev=>ev.lat&&ev.lng);
   // Die gehostete ORS-Vollmatrix ist auf 3500 Quell-/Ziel-Paare begrenzt (max. 59 Punkte).
@@ -321,7 +337,7 @@ async function tgCompute(){
   const fixT=new Map();fixedAll.forEach(e=>{if(fvTime(e)!=null)fixT.set(idxFixed.get(e.id),fvTime(e));});
   // einmaliger Termin: Planung dieser Woche mit Uhrzeit (geht dem festen Besuchstermin vor)
   plans.filter(p=>p.auditor===aud&&dayDates.includes(p.date)&&planTimeMin(p)!=null&&idxFixed.has(p.bsId)).forEach(p=>fixT.set(idxFixed.get(p.bsId),planTimeMin(p)));pool.forEach((x,i)=>{if(fvTime(x.e)!=null)fixT.set(idxPool[i],fvTime(x.e));});
-  // Baustellen mit fest erfasster Audit-Dauer: werden nie gekürzt (tgSim)
+  // Baustellen mit fest erfasster Audit-Dauer (nur Info; seit v3.62 dürfen auch sie um tg_audit_flex gekürzt werden)
   const fixDur=new Set([...fixedAll.filter(e=>e.zeitbedarf).map(e=>idxFixed.get(e.id)),...pool.map((x,i)=>x.e.zeitbedarf?idxPool[i]:null).filter(j=>j!=null)]);
   _tgCalc={D,dur,fixT,fixDur,loc,persN,cache:new Map(),days:dayDates.map((ds,d)=>({ds,events:events[d]}))};
   const dayLen=S('tg_day_hours')*60,maxN=S('tg_max_per_day');
@@ -425,7 +441,7 @@ async function tgCompute(){
       for(const j of sets[a]){if(evals>=MAX_EVALS)break;if(fixedSet.has(j)||!mayMove(j,a,b))continue;const s2=sets.slice();s2[a]=sets[a].filter(x=>x!==j);s2[b]=sets[b].concat(j);const v=costE(s2);if(v<cur-1){sets=s2;cur=v;imp=true;break;}}
       if(!imp)for(const j of sets[a]){if(fixedSet.has(j)||imp||!mayMove(j,a,b))continue;for(const k of sets[b]){if(evals>=MAX_EVALS)break;if(fixedSet.has(k)||!mayMove(k,b,a))continue;
         const s2=sets.slice();s2[a]=sets[a].map(x=>x===j?k:x);s2[b]=sets[b].map(x=>x===k?j:x);const v=costE(s2);if(v<cur-1){sets=s2;cur=v;imp=true;break;}}}}}
-  _tg={sig,aud,kw,days,dayDates,src,why,sets,fixedIds:fixedSet,removed:new Set(),remaining:skipped,noPers,noGeo,bfList,provIds,home,
+  _tg={sig,daysSig,candSig,aud,kw,days,dayDates,src,why,sets,fixedIds:fixedSet,removed:new Set(),remaining:skipped,noPers,noGeo,bfList,provIds,home,
     leftPool:pool.map((x,i)=>({x,j:idxPool[i]})).filter(o=>remaining.has(pool.indexOf(o.x))),
     unprocessed,orphans,urgOf:new Map(pool.map((x,i)=>[idxPool[i],x.urgDay])),
     nodeEntry:new Map([...fixedAll.map(e=>[idxFixed.get(e.id),e]),...pool.map((x,i)=>[idxPool[i],x.e])]),prefOf:new Map(pool.map((x,i)=>[idxPool[i],x.isPref]))};
@@ -592,11 +608,12 @@ function tgToggle(j){const R=_tg;if(R.removed.has(j))R.removed.delete(j);else R.
 function tgApplyProblems(R){
   if(R.sig!==tgSelSig())return['Auswahl (Auditor, Woche oder Tage) wurde seit der Berechnung geändert'];
   const out=[];
-  R.dayDates.forEach((ds,d)=>{
-    const nowIds=plans.filter(p=>p.date===ds&&p.auditor===R.aud).map(p=>p.bsId).sort().join(',');
-    const thenIds=R.sets[d].filter(j=>R.fixedIds.has(j)).map(j=>(R.nodeEntry.get(j)||{}).id).sort().join(',');
-    if(nowIds!==thenIds)out.push(fd(ds)+': Planungen haben sich seit der Berechnung geändert');
-  });
+  // Planungen (inkl. Uhrzeit) und Termine der Tage: gleich gelesen wie bei der Berechnung (auch verwaiste Planungen)
+  const nowDays=tgDaysSig(R.aud,R.dayDates);
+  R.dayDates.forEach((ds,d)=>{if(R.daysSig&&nowDays[d]!==R.daysSig[d])out.push(fd(ds)+': Planungen oder Termine haben sich seit der Berechnung geändert');});
+  // Vorgeschlagene Baustellen: Personal, Dauer, Besuchsfenster, Kartenpunkt, Ampel noch wie berechnet?
+  const newIds=[];R.sets.forEach(set=>set.forEach(j=>{if(!R.fixedIds.has(j)&&!R.removed.has(j)){const e=R.nodeEntry.get(j);if(e)newIds.push(e.id);}}));
+  if(R.candSig){const nowC=tgCandSig(newIds,R.kw);newIds.forEach(id=>{if(nowC.get(id)!==R.candSig.get(id)){const e=data.find(x=>x.id===id);out.push((e?e.name:'Baustelle')+': Personal, Dauer oder Ort hat sich seit der Berechnung geändert');}});}
   R.sets.forEach((set,d)=>set.forEach(j=>{
     if(R.fixedIds.has(j)||R.removed.has(j))return;
     const e=R.nodeEntry.get(j),ds=R.dayDates[d];
@@ -614,15 +631,15 @@ async function tgApply(){
     if(await uiDialog({msg:'⚠ Der Vorschlag ist nicht mehr gültig und wurde nicht übernommen:'+NL+NL+'• '+probs.slice(0,8).join(NL+'• ')+(probs.length>8?NL+'• … und '+(probs.length-8)+' weitere':'')+NL+NL+'Bitte neu berechnen.',ok:'Neu berechnen',cancel:'Schliessen'}))tgCompute();
     return;
   }
-  const newIds=[];
+  const newIds=[],snap={};
   R.sets.forEach((set,d)=>set.forEach(j=>{
     if(R.fixedIds.has(j)||R.removed.has(j))return;
-    const e=R.nodeEntry.get(j),ds=R.dayDates[d],id=Date.now()+Math.random();
-    plans.push({bsId:e.id,auditor:R.aud,date:ds,id});newIds.push(id);n++;usageWF('plan:tg','',ds);
+    const e=R.nodeEntry.get(j),ds=R.dayDates[d],id=Date.now()+Math.random(),p={bsId:e.id,auditor:R.aud,date:ds,id};
+    plans.push(p);newIds.push(id);snap[id]=tgPlanSnap(p);n++;usageWF('plan:tg','',ds);
   }));
   _tg=null;
   // Merken, was GENAU diese Übernahme erzeugt hat (für «Rückgängig»: nur diese Planungen, nichts anderes)
-  tgLastApply={ids:newIds,aud:R.aud,kw:R.kw,n,at:Date.now()};try{sessionStorage.setItem('ap_tg_last',JSON.stringify(tgLastApply));}catch(e){}
+  tgLastApply={ids:newIds,snap,aud:R.aud,kw:R.kw,n,at:Date.now(),by:(_authUser&&_authUser.email)||currentUser||''};try{sessionStorage.setItem('ap_tg_last',JSON.stringify(tgLastApply));}catch(e){}
   plans.sort((a,b)=>a.date.localeCompare(b.date));
   saveNow();renderAll();if(curView==='cal')renderKW();
   document.getElementById('tg-bg').style.display='none';
@@ -633,17 +650,21 @@ async function tgApply(){
 // Letzte Tourguide-Übernahme rückgängig: entfernt NUR die damals neu erzeugten Planungen (sofern noch vorhanden).
 // Fixtermine, ältere Planungen und Planungen anderer Personen bleiben unberührt.
 let tgLastApply=(()=>{try{return JSON.parse(sessionStorage.getItem('ap_tg_last')||'null');}catch(e){return null;}})();
+function tgPlanSnap(p){return JSON.stringify([p.bsId,p.auditor,p.date,p.time||''])}
+// Gehört die gemerkte Übernahme dem angemeldeten Benutzer? (sonst nicht anzeigen und nicht ausführen)
+function tgLastMine(){const L=tgLastApply;if(!L||!L.ids||!L.ids.length)return null;const me=(_authUser&&_authUser.email)||currentUser||'';return L.by!==undefined&&L.by===me?L:null;}
 function tgUndoApply(){
-  const L=tgLastApply;if(!L||!L.ids||!L.ids.length){showToast('Keine Tourguide-Übernahme zum Rückgängigmachen');return;}
-  const ids=new Set(L.ids),before=plans.length;
-  plans=plans.filter(p=>!ids.has(p.id));
+  const L=tgLastMine();if(!L){showToast('Keine Tourguide-Übernahme zum Rückgängigmachen');return;}
+  // Nur Planungen, die seit der Übernahme UNVERÄNDERT sind (Nutzer-Entscheid 2026-12-07): umgeplante bleiben
+  const ids=new Set(L.ids.map(String)),snap=L.snap||{},before=plans.length;let changed=0;
+  plans=plans.filter(p=>{if(!ids.has(String(p.id)))return true;if(snap[p.id]!==undefined&&snap[p.id]!==tgPlanSnap(p)){changed++;return true;}return false;});
   const n=before-plans.length;
   tgLastApply=null;try{sessionStorage.removeItem('ap_tg_last');}catch(e){}
   saveNow();renderAll();if(curView==='cal')renderKW();tgUndoBtn();
   log('↩ Tourguide-Übernahme rückgängig: '+n+' Planungen entfernt',kwLabel(L.kw)+' · '+L.aud,'#6B7280','');
-  showToast(n?`↩ ${n} Planung(en) aus der Tourguide-Übernahme entfernt`:'Die Planungen dieser Übernahme gibt es nicht mehr',3500);
+  showToast((n?`↩ ${n} Planung(en) aus der Tourguide-Übernahme entfernt`:'Keine unveränderten Planungen dieser Übernahme mehr vorhanden')+(changed?` · ${changed} inzwischen umgeplante bleiben`:''),4500);
 }
-function tgUndoBtn(){const b=document.getElementById('tg-undo');if(!b)return;const L=tgLastApply;b.style.display=L&&L.ids&&L.ids.length?'':'none';
+function tgUndoBtn(){const b=document.getElementById('tg-undo');if(!b)return;const L=tgLastMine();b.style.display=L?'':'none';
   if(L)b.textContent=`↩ Letzte Übernahme rückgängig (${L.n} in ${kwLabel(L.kw)}, ${L.aud})`;}
 function tgUpdateDays(){
   const aud=document.getElementById('tg-aud').value,kw=+document.getElementById('tg-kw').value;

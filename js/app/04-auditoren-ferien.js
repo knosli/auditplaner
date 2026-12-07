@@ -168,6 +168,10 @@ async function confirmWunsch(id){
      +NL+NL+'In Ferien übernehmen?';
    if(!await uiDialog({msg,ok:'✓ Bewilligen',cancel:'Abbrechen'}))return;
    if(!ferienWunsch.some(x=>x.id===id))return;}
+  // Rolle frisch in der Datenbank prüfen (nicht nur die Anzeige): ohne Admin-Recht würde der Server die Ferien verwerfen
+  if(sbConnected){const ok=await sbFetch('rpc/is_app_admin',{method:'POST',body:'{}'});
+    if(ok!==true){showToast(ok===false?'⚠ Keine Admin-Berechtigung in der Datenbank – Wunsch bleibt bestehen':'⚠ Berechtigung konnte nicht geprüft werden (Verbindung?) – bitte nochmals versuchen',6000);return;}
+    if(!ferienWunsch.some(x=>x.id===id))return;}
   ferien.push({id:Date.now(),auditor:w.auditor,von:w.von,bis:w.bis,label:w.label==='Wunsch'?'Ferien':w.label});
   ferienWunsch=ferienWunsch.filter(x=>x.id!==id);
   log('Ferien bestätigt ✓ (Wunsch)',w.auditor,'#10B981','');

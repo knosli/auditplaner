@@ -82,7 +82,8 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Fristen relativ zum Rhythmus: `dueSoonDays(e)`/`dueOverDays(e)` (`due_soon_pct`/`due_overdue_pct`, begrenzt durch
   `due_soon_days`/`due_overdue_min`/`due_overdue_days`) – nie feste 10 Tage annehmen
 - `01-basis` `save()` (verzögert) / `saveNow()` / `load()`
-  Backup laden `loadJSON`: ganze Datei zuerst prüfen (`backupCheck`, nennt das ungültige Feld), Übernahme mit Rückfall, ohne `orsKey` bleibt der Schlüssel;
+  Backup laden `loadJSON`: ganze Datei zuerst prüfen (`backupCheck`, nennt das ungültige Feld, auch Unterlisten der Baustellen wie `auditHistory`),
+  Übernahme mit Rückfall + Probe-Anzeige vor dem Speichern (scheitert sie → alter Stand, kein Sync), ohne `orsKey` bleibt der Schlüssel;
   Downloads (Sicherung, Rettungskopie) ohne Routen-Schlüssel (`backupVals`)
 - `01-basis` Dialoge (`uiDialog`, `askConfirm`, `askText`) und Rückgängig (`undoPoint`)
 - `02-karte` Karte (Leaflet): `initMap`, `renderMarkers`, `renderList`, `selEntry` (Detail-Panel)
@@ -131,15 +132,19 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   v3.59: `tg_max_am` (Standard 4) = höchstens so viele Audits (Besuche, gleicher Ort = 1) beginnen vor `tg_lunch_start`; das nächste
   ohne Uhrzeit wartet in `tgSim` bis nach dem Baustellen-Mittag (eigene Pause vorher, Wartezeit = Nachbearbeitung), `sim.amN`/`amOver`,
   `_tgBetter` und `ok` beachten es. `tg_arrive_min` (Standard 10) = Ankommen vor jedem Baustellen-Audit (nicht nächste Einheit am
-  gleichen Ort), Tagesbeginn bleibt = Beginn des ersten Audits; ebenso in der Handy-Route (`solveMobTimedRoute`, `arrOf`)
+  gleichen Ort), Tagesbeginn bleibt = Beginn des ersten Audits; ebenso in der Handy-Route (`solveMobTimedRoute`: gleiche Regeln wie `tgSim` – Ankommen ausser bei
+  gleichem Ort `stop.loc`=`tgLocKey`, Vormittagslimit `tg_max_am`; seit v3.64)
 - `12-tourguide` Tourguide / Tagesablauf-Simulation (`tg*`). Übernahme `tgApply` prüft den ganzen Vorschlag mit aktuellen Daten (`tgApplyProblems`/`tgStopProblem`: Auswahl `tgSelSig`,
   Planungen der Tage, Besuchstag, Bauferien, Ferien, Doppelplanung in der KW) – bei Problemen nichts übernehmen; Verschieben nur auf zulässige Tage (`tgMayDay`);
   neue Berechnung macht den alten Vorschlag sofort ungültig, überholte Berechnungen brechen ab (`_tgRun`).
   Nutzer-Entscheide 2026-12: nahe Baustellen um feste Termine haben Vorrang vor lange roten (`tg_force_days` = darf allein eine
   neue Gegend eröffnen); Gelbe nur ohne Überzeit (`tryDay`); fest erfasste Dauer `e.zeitbedarf` darf wie jede andere um `tg_audit_flex` gekürzt werden
   (Entscheid 2026-12-07; `_tgCalc.fixDur`/`stop.fixDur` bleiben nur als Info); «vorläufig» nur mit Personal in der AKTUELLEN Woche (`tgPersonalState`).
+  Übernahme vergleicht zusätzlich Fingerabdrücke von der Berechnung: Planungen inkl. Uhrzeit und Termine der Tage (`tgDaysSig`, auch
+  verwaiste Planungen) und Personal/Dauer/Ort/Ampel der neuen Stopps (`tgCandSig`).
   Tourvorschau oben mit Kurzfassung (eingeplant / offen / zu entscheiden); «Letzte Übernahme rückgängig» (`tgLastApply`,
-  `tgUndoApply`, `#tg-undo`) entfernt nur die damals erzeugten Planungen. Arbeitsliste «Diese Woche klären» (`openWeekTodo`/
+  `tgUndoApply`, `#tg-undo`) entfernt nur die damals erzeugten Planungen, nur für den Benutzer, der übernommen hat (`tgLastMine`,
+  beim Abmelden gelöscht), und nur unveränderte (`tgPlanSnap`, Nutzer-Entscheid 2026-12-07: umgeplante bleiben). Arbeitsliste «Diese Woche klären» (`openWeekTodo`/
   `weekTodoItems` in 08-menue-dialoge: rot ungeplant, ohne Kartenpunkt, fehlende Einsatzlisten, Fixtermin-Konflikte). Auswahl in `tgCompute`: nur rot/orange,
   «Ort ausschöpfen» (`harvest`, Umkreis `tg_harvest_min`), neue Gegend nur wenn sie ganz
   Platz hat (`mayOpen`), Gleichstand ±`tg_tie_min` → Grösse/★/Fälligkeit
@@ -219,9 +224,10 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Personen-Audit: `paInfoHTML(p,{edit,compact})` zeigt Name, Abteilung, Baustelle, Adresse, PSP, Notiz und Spezialität; fehlt die
   Spezialität, direkt wählbar (`setPersonSpez`, `PERSON_SPEZ`) – Handy-Karten, KW-Planung, Popups, Liste
 - Nutzung & Arbeitsablauf (anonym, Admin → «Nutzung & Arbeitsablauf», `openUsage`): Klick-Zähler über `onclick`/`onchange`
-  (feste Ereignisnamen: Text-Argument nur als kurzer Code `^[a-z]…`, keine Bildschirm-Beschriftung als Label; Tageszeit `h` wird seit v3.57 nicht mehr erfasst)
+  (feste Ereignisnamen: Text-Argument nur bei Funktionen in `USAGE_ARG_FN` und nur als kurzer Code, keine Bildschirm-Beschriftung als Label;
+  Tageszeit `h` seit v3.57 nicht mehr erfasst; seit v3.64 keine Gerätekennung mehr: nur Gesamtzahlen `deptMeta._usage.all`, alte `dev`-Werte zählen mit)
   (`usageKeyOf`, Schlüssel = Funktionsname[:erstes Text-Argument]) + Arbeitsschritte `usageWF('plan:panel'|…, label, planDatum)`
-  mit Wochentag/Stunde/Vorlauf; pro Gerät (`ap_usage_dev`) in `deptMeta._usage.dev`, gespeichert alle 5 min (`usageFlush`)
+  mit Wochentag/Vorlauf, gespeichert alle 5 min (`usageFlush`)
 - `15-sync` Supabase-Verbindung (`sbFetch`, `sbInit`)
 - `15-sync` Sync (`SB_FIELDS`, `sbPush`, `sbPull`, `sbMergeRemote`, Speicher-Status)
 - `16-admin-protokoll` Admin: Anleitung & SQL, Änderungsprotokoll, Verlauf & Wiederherstellen
@@ -255,7 +261,11 @@ KW-Nummern auf 1–52 begrenzen oder mit `dateToKW()` vergleichen, ohne das Jahr
   Nach dem Schreiben gilt die ANTWORT des Servers als Basis (`sbAcceptWritten`): vom Admin-Schutz verworfene Felder werden lokal
   zurückgenommen (3-Wege, Hinweis), Protokoll nur mit Gespeichertem. `saveLocal`-Fehler (Speicher voll) → `sbLocalErr`; Anzeige trennt
   «Im Team gespeichert ✓» / «💾 Nur auf diesem Gerät» / «⚠ Speichern fehlgeschlagen» (antippen = Sicherungsdatei `sbRescueDownload`);
-  Abmelden mit offenen Änderungen (auch offline) bietet die Sicherungsdatei an. Startadresse `audit_start` gehört `audit_start_owner`
+  Abmelden mit offenen Änderungen (auch offline, auch bei vollem Speicher: `sbPendingMem`) bietet die Sicherungsdatei an.
+  Ersetzt der Server-Stand eine lokale Kopie, bleibt sie in `anliker_lost_copy` (`sbKeepLostCopy`/`sbOfferLostCopy`), bis sie
+  heruntergeladen oder ausdrücklich verworfen wurde – auch nach Neuladen. `mgEq` vergleicht nach Inhalt (`mgCanon`, Schlüssel-Reihenfolge
+  egal), weil der Admin-Schutz `deptMeta` über jsonb umsortiert. Spalte mit NULL ≠ fehlende Spalte (`sbAcceptWritten`); verworfene
+  Ferien-Bewilligung holt den Wunsch zurück; `confirmWunsch` prüft die Admin-Rolle frisch (`rpc/is_app_admin`). Startadresse `audit_start` gehört `audit_start_owner`
   (`startAddr()`), andere Benutzer auf demselben Gerät sehen/nutzen sie nicht.
 - Speichern mit Konflikterkennung: Geschrieben wird nur, wenn `updated_at` noch dem
   zuletzt gelesenen Stand (`sbBase`) entspricht. Sonst wird der Server-Stand geholt, mit

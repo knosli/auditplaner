@@ -631,7 +631,7 @@ function mobDayStopList(dayPlans,dayBeratPlans,dayPersonPlans){
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
     const pt=timeOf(p),ft=fvDayOK(e,p.date)?fvTime(e):null;   // einmaliger Termin geht dem festen Besuchstermin vor
     const time=pt!=null?pt:(ft!=null&&Number.isFinite(+ft)?+ft:null);
-    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e,dateToKW(p.date),isoYear(p.date))||0),fixDur:!!e.zeitbedarf});
+    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e,dateToKW(p.date),isoYear(p.date))||0),fixDur:!!e.zeitbedarf,loc:tgLocKey(e)});
   });
   dayBeratPlans.forEach(p=>{
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
@@ -834,11 +834,19 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
     const firstDrive=D[start][seq[0]]/60;
     // Erster Audit-Beginn am konfigurierten Tagesbeginn (Abfahrt allenfalls früher); heute nie vor «jetzt»
     // Ankommen pro Baustelle (Parkieren, Bauleiter suchen) wie im Tourguide; nicht bei der nächsten Einheit am gleichen Ort
-    const ARR=S('tg_arrive_min'),arrOf=(c,n,tr)=>stops[n-1].type==='P'&&(c===start||tr>0.01)?ARR:0;
-    let t=Math.max(S('tg_day_start')*60-firstDrive-arrOf(start,seq[0],firstDrive),nowMinute),drive=0,late=0,cur=start;
+    // Gleiche Regeln wie tgSim (Review v3.61 H4): Ankommen bei jedem Baustellen-Audit, ausser es ist die nächste Einheit am
+    // GLEICHEN Ort (gemeinsamer Rundgang, Schlüssel tgLocKey) – zwei eigenständige Termine am selben Punkt (z.B. Beratung, dann
+    // Audit) bekommen es also; höchstens tg_max_am Audits beginnen vor dem Baustellen-Mittag, weitere ohne Uhrzeit erst danach.
+    const ARR=S('tg_arrive_min'),MAXAM=S('tg_max_am');
+    const st0=stops[seq[0]-1];
+    let t=Math.max(S('tg_day_start')*60-firstDrive-(st0&&st0.type==='P'?ARR:0),nowMinute),drive=0,late=0,cur=start,gKey=null,amN=0;
     for(const n of seq){
       const tr=D[cur][n]/60;drive+=tr;const stp=stops[n-1],tm=time(n);let du=duration(n);const AF=AF0;   // auch fest erfasste Dauer darf gekürzt werden (Nutzer-Entscheid 2026-12-07)
-      let st=t+tr+arrOf(cur,n,tr);
+      const isP=stp.type==='P',sameLoc=isP&&!!stp.loc&&stp.loc===gKey;
+      if(isP)gKey=stp.loc||null;
+      const arr=isP&&!sameLoc?ARR:0;
+      if(isP&&!sameLoc&&tm==null&&amN>=MAXAM&&t+tr+arr<LS)t=Math.max(t,BE-tr-arr);
+      let st=t+tr+arr;
       if(tm!=null)st=Math.max(st,tm);
       if(stp.type==='P'){
         // Znüni wie im Tourguide (tgSim): nie darin beginnen; hineinlaufen nur, wenn erlaubt – sonst kürzen (bis AF) oder danach
@@ -849,6 +857,7 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
         if(S('tg_lunch_dur')>0&&st<BE&&st+du>LS){
           // kleine Kürzung wie im Tourguide möglich; sonst erst nach der Baustellenpause
           if(st<LS&&st+du-LS<=AF){
+            if(!sameLoc&&st<LS-0.01)amN++;
             t=LS;cur=n;
             if(tm!=null)late+=Math.max(0,st-tm);
             continue;
@@ -856,6 +865,7 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
           st=Math.max(st,BE);
         }
       }
+      if(isP&&!sameLoc&&st<LS-0.01)amN++;
       if(tm!=null)late+=Math.max(0,st-tm);
       t=st+du;cur=n;
     }

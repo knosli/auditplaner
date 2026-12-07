@@ -179,7 +179,9 @@ function sbSanitizeState(){
 const LOCAL_DATA_KEYS=[SB_SYNC_KEY,SK,'anliker_persons','anliker_berat_plan','anliker_pi_collectbox','anliker_temp_workers','anliker_aud_meta','auditorColors','anliker_depts','anliker_dept_meta','anliker_ors_key','anliker_audit_target'];
 // Gibt es eigene Änderungen, die noch nicht auf dem Server sind?
 function sbSyncInfo(){try{return JSON.parse(localStorage.getItem(SB_SYNC_KEY)||'null');}catch(e){return null;}}
+let sbPendingMem=false;   // dasselbe im Arbeitsspeicher – gilt auch, wenn der Browser-Speicher voll ist und der Merker nicht geschrieben werden kann
 function sbSyncMark(pending){
+  sbPendingMem=!!pending;
   try{const prev=sbSyncInfo()||{};
     localStorage.setItem(SB_SYNC_KEY,JSON.stringify({at:sbBase?sbBaseUpdatedAt:(prev.at||null),url:sbUrl,user:(_authUser&&_authUser.email)||prev.user||'',pending:!!pending}));
   }catch(e){}
@@ -224,7 +226,7 @@ async function sbPush(){
   if(sbBusy){sbPushAgain=true;return;}
   sbBusy=true;clearTimeout(sbRetryT);
   sbSanitizeState();
-  const baseBefore=sbBase;
+  let baseBefore=sbBase;
   if(!sbHasPending()){sbBusy=false;setSyncState('saved');sbSyncMark(false);return;}
   setSyncState('saving');
   let ok=false,written=null;
@@ -232,6 +234,7 @@ async function sbPush(){
     for(let attempt=0;attempt<5&&!ok;attempt++){
       // Schnappschuss VOR dem Senden: Änderungen, die während der Anfrage dazukommen, bleiben «offen» (nicht als gespeichert verbucht)
       const vals=mgClone(sbCollect());
+      baseBefore=sbBase;   // Protokoll: nur was DIESER Schreibversuch gegenüber dem (ggf. frisch zusammengeführten) Server-Stand ändert
       const res=await sbWrite(vals,sbBaseUpdatedAt);
       if(res===null)break;
       if(res!=='conflict'){
@@ -250,8 +253,10 @@ async function sbPush(){
     }
   }catch(ex){console.warn('sbPush:',ex);}
   if(ok){
-    setSyncState('saved');
-    sbSyncMark(sbHasPending());
+    // Während der Anfrage Neues dazugekommen? Dann noch nicht «Im Team gespeichert», sondern gleich weiter speichern
+    const more=sbHasPending();
+    setSyncState(more?'saving':'saved');if(more)sbPushAgain=true;
+    sbSyncMark(more);
     sbWriteLog(mgDescribe(baseBefore,written));
   }else{
     setSyncState('error');
@@ -266,14 +271,26 @@ async function sbPush(){
 // lokal zurückgenommen (3-Wege: eigene Änderungen, die während der Anfrage dazukamen, bleiben offen). Rückgabe: tatsächlicher Stand.
 function sbAcceptWritten(vals,row){
   const srv=sbParseRow(row||{}),actual={...vals},kept=[];
+  // Spalte vorhanden, aber leer (SQL NULL) ≠ Spalte fehlt: der Server hat dann «nichts» behalten → leerer Wert gleicher Art
+  for(const f in vals){
+    if(!row||!(f in row)||row[f]!==null||sbMissingCols.has(f)||f==='deptMeta')continue;
+    const v=vals[f];srv[f]=Array.isArray(v)?[]:typeof v==='string'?'':typeof v==='number'?0:(v&&typeof v==='object')?{}:v;
+  }
   for(const f in vals){
     if(sbMissingCols.has(f)||srv[f]===undefined)continue;   // Spalte fehlt/nicht geliefert: Gesendetes gilt
     if(!mgEq(srv[f],vals[f])){actual[f]=srv[f];kept.push(f);}
   }
-  sbBase=actual;
+  const oldBase=sbBase;sbBase=actual;
   if(kept.length){
     const cur=sbCollect(),b={},l={},r={};kept.forEach(f=>{b[f]=vals[f];l[f]=cur[f];r[f]=srv[f];});
     sbApply(mgMergeAll(b,l,r));
+    // Bewilligung verworfen (fixe Ferien nicht gespeichert), das Entfernen des Wunschs aber angenommen → Wunsch zurückholen
+    if(kept.includes('ferien')&&!kept.includes('ferienWunsch')&&oldBase&&Array.isArray(oldBase.ferienWunsch)&&Array.isArray(vals.ferienWunsch)){
+      const srvF=Array.isArray(srv.ferien)?srv.ferien:[],rej=(Array.isArray(vals.ferien)?vals.ferien:[]).filter(x=>!srvF.some(y=>String(y.id)===String(x.id)));
+      const back=oldBase.ferienWunsch.filter(w=>!vals.ferienWunsch.some(x=>String(x.id)===String(w.id))&&!ferienWunsch.some(x=>String(x.id)===String(w.id))
+        &&rej.some(f=>f.auditor===w.auditor&&f.von===w.von&&f.bis===w.bis));
+      if(back.length){ferienWunsch=[...ferienWunsch,...mgClone(back)];saveLocal();sbPushAgain=true;}
+    }
     try{sbRefreshUI();}catch(e){console.warn(e);}
     const names=kept.map(f=>(typeof MG_LABELS!=='undefined'&&MG_LABELS[f])||f);
     showToast('⚠ Nicht gespeichert (keine Berechtigung): '+names.join(', ')+' – wieder auf dem Stand des Servers',7000);
@@ -303,10 +320,29 @@ function sbMergeRemote(row){
   sbSyncMark(sbHasPending());
   if(changes.length)sbNotifyRemote(changes,row.updated_by,selBefore);
   if(resume)showToast('☁ Nicht gespeicherte Änderungen von diesem Gerät werden jetzt gespeichert',4000);
-  if(lostCopy)setTimeout(async()=>{
-    if(await uiDialog({msg:'⚠ Auf diesem Gerät gab es Änderungen, die noch nicht gespeichert waren. Inzwischen hat jemand anderes gespeichert, darum gilt jetzt der Server-Stand.\n\nDeine lokale Kopie kannst du als Datei sichern und Einzelnes daraus nachtragen.',ok:'Lokale Kopie herunterladen',cancel:'Verwerfen'}))
-      dlJSON({...backupVals(lostCopy),savedAt:new Date().toISOString(),type:'team',v:2},'anliker_lokal_ungesichert_'+today()+'.json');
-  },800);
+  if(lostCopy){sbKeepLostCopy(lostCopy,me);setTimeout(sbOfferLostCopy,800);}
+}
+// Lokale Kopie, die der Server-Stand ersetzt hat: bleibt gespeichert, bis sie heruntergeladen oder ausdrücklich verworfen wurde
+// (auch über ein Neuladen hinweg). Nur dem Benutzer angeboten, dem sie gehört.
+const SB_LOST_KEY='anliker_lost_copy';let _sbLostMem=null,_sbLostOpen=false;
+function sbKeepLostCopy(vals,user){
+  const rec={at:new Date().toISOString(),user:user||'',vals:backupVals(vals)};_sbLostMem=rec;
+  try{localStorage.setItem(SB_LOST_KEY,JSON.stringify(rec));}catch(e){console.warn('Lokale Kopie nur im Arbeitsspeicher:',e);}
+}
+function sbLostCopy(){
+  let rec=_sbLostMem;if(!rec){try{rec=JSON.parse(localStorage.getItem(SB_LOST_KEY)||'null');}catch(e){rec=null;}}
+  const me=(_authUser&&_authUser.email)||'';
+  if(!rec||!rec.vals||(rec.user&&me&&rec.user!==me))return null;
+  return rec;
+}
+function sbDropLostCopy(){_sbLostMem=null;try{localStorage.removeItem(SB_LOST_KEY);}catch(e){}}
+async function sbOfferLostCopy(){
+  const rec=sbLostCopy();if(!rec||_sbLostOpen)return;_sbLostOpen=true;
+  try{
+    const r=await uiDialog({msg:'⚠ Auf diesem Gerät gab es Änderungen, die noch nicht gespeichert waren. Inzwischen hat jemand anderes gespeichert, darum gilt jetzt der Server-Stand.\n\nDeine lokale Kopie kannst du als Datei sichern und Einzelnes daraus nachtragen.',ok:'Lokale Kopie herunterladen',cancel:'Verwerfen'});
+    if(r){dlJSON({...rec.vals,savedAt:rec.at,type:'team',v:2},'anliker_lokal_ungesichert_'+String(rec.at).slice(0,10)+'.json');sbDropLostCopy();}
+    else if(await askConfirm('Lokale Kopie wirklich verwerfen? Die nicht gespeicherten Änderungen sind dann weg.',{ok:'Verwerfen',danger:true}))sbDropLostCopy();
+  }finally{_sbLostOpen=false;}
 }
 
 async function sbPull(){
@@ -323,7 +359,7 @@ async function sbPull(){
     if(Array.isArray(rows)&&rows.length){
       const first=!sbBase;
       sbMergeRemote(rows[0]);
-      if(first){setSyncState('saved');setTimeout(autoResumeExpired,500);}
+      if(first){setSyncState('saved');setTimeout(autoResumeExpired,500);setTimeout(sbOfferLostCopy,1500);}
     }else if(Array.isArray(rows)&&!sbBase){
       // Noch keine Daten auf dem Server: eigener Stand wird der erste
       sbBase={};sbBaseUpdatedAt=null;
