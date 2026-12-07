@@ -199,9 +199,9 @@ function dueDate(e,ref){const d=parseDate(ref);d.setDate(d.getDate()+(+e.rhythm|
 function dotC(e){if(planned.has(e.id))return'#10B981';if(e.type==='werkhof')return'#EA580C';const s=status(e);if(s==='noaudit')return'#64748B';if(s==='paused')return'rgba(148,163,184,.75)';if(s==='planned')return'#6366F1';if(s==='beratung')return'#8B5CF6';if(s==='overdue')return'#EF4444';if(s==='due')return'#F59E0B';if(s==='soon')return'#FDE047';return'#10B981';}
 // ═══ STORAGE ═══
 let saveT=null;
-function save(){try{sbSyncMark(true);}catch(e){}clearTimeout(saveT);try{if(sbConnected&&sbBase)setSyncState('saving');}catch(e){}saveT=setTimeout(()=>{saveT=null;saveLocal();if(!sbConnected)showToast('💾',1200);sbPush();},900);}
+function save(){try{sbSyncMark(true);}catch(e){}clearTimeout(saveT);try{if(sbConnected&&sbBase)setSyncState('saving');}catch(e){}saveT=setTimeout(()=>{saveT=null;saveLocal();sbMarkDirty();if(!sbConnected)showToast('💾',1200);sbPush();},900);}
 // Immediate save for critical actions (no debounce)
-function saveNow(){try{sbSyncMark(true);}catch(e){}clearTimeout(saveT);saveT=null;saveLocal();sbPush();}
+function saveNow(){try{sbSyncMark(true);}catch(e){}clearTimeout(saveT);saveT=null;saveLocal();sbMarkDirty();sbPush();}
 function load(){try{const r=localStorage.getItem(SK);if(!r)return false;const p=JSON.parse(r);if(p.data){data=p.data;ensureCreatedAt();ensurePersonalHistory();}if(p.plans)plans=p.plans;if(p.tlog)tlog=p.tlog;if(p.auditors)auditors=p.auditors;if(p.ferien)ferien=p.ferien;if(p.ferienWunsch)ferienWunsch=p.ferienWunsch;if(p.rapporte){rapporte=p.rapporte;normalizeRapporte();}if(p.ghostAudits)window._ghostAudits=p.ghostAudits;if(p.personAudits)personAudits=p.personAudits;try{window._piCollectBox=JSON.parse(localStorage.getItem('anliker_pi_collectbox')||'[]');}catch(e){window._piCollectBox=[];}try{window._tempWorkers=JSON.parse(localStorage.getItem('anliker_temp_workers')||'[]');}catch(e){window._tempWorkers=[];}try{window._orsKey=localStorage.getItem('anliker_ors_key')||'';}catch(e){}return true;}catch(e){return false;}}
 function showToast(m,d=2500){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',d);}
 // ═══ DIALOGE & RÜCKGÄNGIG ═══

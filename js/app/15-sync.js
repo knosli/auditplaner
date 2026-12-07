@@ -180,11 +180,29 @@ const LOCAL_DATA_KEYS=[SB_SYNC_KEY,SK,'anliker_persons','anliker_berat_plan','an
 // Gibt es eigene Änderungen, die noch nicht auf dem Server sind?
 function sbSyncInfo(){try{return JSON.parse(localStorage.getItem(SB_SYNC_KEY)||'null');}catch(e){return null;}}
 let sbPendingMem=false;   // dasselbe im Arbeitsspeicher – gilt auch, wenn der Browser-Speicher voll ist und der Merker nicht geschrieben werden kann
-function sbSyncMark(pending){
+function sbSyncMark(pending,fields){
   sbPendingMem=!!pending;
   try{const prev=sbSyncInfo()||{};
-    localStorage.setItem(SB_SYNC_KEY,JSON.stringify({at:sbBase?sbBaseUpdatedAt:(prev.at||null),url:sbUrl,user:(_authUser&&_authUser.email)||prev.user||'',pending:!!pending}));
+    const o={at:sbBase?sbBaseUpdatedAt:(prev.at||null),url:sbUrl,user:(_authUser&&_authUser.email)||prev.user||'',pending:!!pending};
+    // Welche Listen sind lokal geändert? (für die Rettungsabfrage nach einem Neustart; reine Nutzungszähler zählen nicht)
+    // ohne Angabe (save() direkt nach einer Änderung) = unbekannt → im Zweifel alle Listen vergleichen; sbMarkDirty trägt sie kurz danach ein
+    if(pending&&Array.isArray(fields))o.fields=fields;
+    localStorage.setItem(SB_SYNC_KEY,JSON.stringify(o));
   }catch(e){}
+}
+// deptMeta ohne die anonyme Nutzungsstatistik (die allein ist keine «Arbeit», die gerettet werden müsste)
+function sbNoUsage(f,v){if(f!=='deptMeta'||!v||!v.deptMeta||!v.deptMeta._usage)return v;const dm={...v.deptMeta};delete dm._usage;return{...v,deptMeta:dm};}
+function sbDirtyFields(){
+  if(!sbBase)return undefined;const cur=sbCollect();
+  return Object.keys(cur).filter(f=>!sbMissingCols.has(f)&&!mgEq(sbNoUsage(f,cur[f]),sbNoUsage(f,sbBase[f])));
+}
+// Nach save()/saveNow() (verzögert, nicht bei jedem Tastendruck): geänderte Listen im Merker festhalten
+function sbMarkDirty(){try{if(sbBase&&sbPendingMem)sbSyncMark(true,sbDirtyFields());}catch(e){}}
+// Lohnt sich die Rettungsabfrage? Nur wenn sich eine lokal geänderte Liste vom Server-Stand unterscheidet
+// (ohne Feldliste aus älteren Versionen: irgendeine Liste ausser den Nutzungszählern)
+function sbLostWorth(info,local,remote){
+  const fields=Array.isArray(info&&info.fields)?info.fields:Object.keys(local);
+  return fields.some(f=>f in local&&remote[f]!==undefined&&!mgEq(sbNoUsage(f,local[f]),sbNoUsage(f,remote[f])));
 }
 function sbHasPending(){
   if(!sbBase)return false;
@@ -310,7 +328,7 @@ function sbMergeRemote(row){
   // Hat inzwischen jemand anderes gespeichert, gilt der Server-Stand; die lokale Kopie kann als Datei gesichert werden.
   const info=first?sbSyncInfo():null,me=(_authUser&&_authUser.email)||'';
   const mineHere=!!(info&&info.pending&&info.at&&info.url===sbUrl&&(!info.user||!me||info.user===me));
-  const resume=mineHere&&info.at===row.updated_at,lostCopy=mineHere&&!resume?mgClone(local):null;
+  const resume=mineHere&&info.at===row.updated_at,lostCopy=mineHere&&!resume&&sbLostWorth(info,local,remote)?mgClone(local):null;
   const next=first?(resume?{...remote,...local}:{...local,...remote}):mgMergeAll(sbBase,local,remote);
   const changes=first?[]:mgDescribe(sbBase,remote);
   const selBefore=selId?JSON.stringify(data.find(e=>e.id===selId)||null):null;
