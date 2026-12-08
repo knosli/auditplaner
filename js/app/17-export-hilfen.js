@@ -175,7 +175,7 @@ function renderXL(){
     // Dept separator
     if(e.dept!==acc.lastDept){
       acc.lastDept=e.dept;
-      acc.html+=`<tr><td colspan="${kws.length+4}" style="padding:3px 8px;background:#E5E7EB;font-size:11px;font-weight:700;color:#374151;border:1px solid #d1d5db;position:sticky;left:0">${escH(e.dept||'—')}</td></tr>`;
+      acc.html+=`<tr><td colspan="${kws.length+4}" style="padding:3px 8px;background:#E5E7EB;font-size:11px;font-weight:700;color:#374151;border:1px solid #d1d5db"><span style="position:sticky;left:8px;display:inline-block">${escH(e.dept||'—')}</span></td></tr>`;   // Text bleibt beim seitlichen Wischen sichtbar (Review v3.65 N1)
       rowIdx=0;
     }
     const isEven=rowIdx%2===0;

@@ -20,10 +20,10 @@ const res=await pg.evaluate(async()=>{
   // H2: Merker im Arbeitsspeicher, auch wenn der Browser-Speicher voll ist
   {sbSyncMark(true);ok('H2 offene Änderungen im Arbeitsspeicher gemerkt',sbPendingMem===true);sbSyncMark(false);}
   // H3: ersetzte lokale Kopie bleibt bis zur Entscheidung erhalten
-  {_authUser={email:'a@test.invalid'};sbKeepLostCopy({data:[{id:5,name:'Meine Planung'}],plans:[]},'a@test.invalid');_sbLostMem=null;
+  {_authUser={email:'a@test.invalid'};sbKeepLostCopy({data:[{id:5,name:'Meine Planung'}],plans:[]},'a@test.invalid');_sbLostMem=[];
    const r=sbLostCopy();ok('H3 Kopie übersteht Neuladen (localStorage)',r&&r.vals&&r.vals.data[0].name==='Meine Planung');
    _authUser={email:'b@test.invalid'};ok('H3 anderer Benutzer bekommt sie nicht angeboten',sbLostCopy()===null);
-   _authUser=null;sbDropLostCopy();ok('H3 nach Verwerfen weg',!localStorage.getItem('anliker_lost_copy'));}
+   _authUser=null;sbDropLostCopy(r.id);ok('H3 nach Verwerfen weg',!localStorage.getItem('anliker_lost_copy'));}
   // H3b: Rettungsabfrage nur, wenn eine lokal geänderte Liste wirklich vom Server abweicht (nicht für Nutzungszähler)
   {const loc={plans:[{id:1}],deptMeta:{customDepts:[],deptMeta:{x:1,_usage:{all:{a:{n:5}}}}}},rem={plans:[{id:1}],deptMeta:{customDepts:[],deptMeta:{x:1,_usage:{all:{a:{n:2}}}}}};
    ok('H3b nur Nutzungszähler verschieden → keine Abfrage',!sbLostWorth({fields:['deptMeta']},loc,rem)&&!sbLostWorth({},loc,rem));

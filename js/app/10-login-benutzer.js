@@ -175,6 +175,9 @@ async function doLogout(){
       if(!r)return;
     }
   }
+  // Review v3.65 H3: offene Rettungskopien dieses Kontos vor dem Abmelden anbieten; eine, die nur im Arbeitsspeicher liegt
+  // (Speicher voll), muss heruntergeladen oder ausdrücklich verworfen werden – sonst nicht abmelden
+  if(sbLostCopies().length&&!await sbOfferLostCopy()){showToast('⚠ Abmelden abgebrochen: Die lokale Kopie ist noch nicht gesichert',5000);return;}
   const onlyLocal=sbMissingText();
   if(onlyLocal&&!await askConfirm(`Achtung: In der Datenbank fehlen Spalten. Diese Daten liegen nur auf diesem Gerät und werden beim Abmelden gelöscht:
 ${onlyLocal}

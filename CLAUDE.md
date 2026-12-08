@@ -84,6 +84,8 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
 - `01-basis` `save()` (verzögert) / `saveNow()` / `load()`
   Backup laden `loadJSON`: ganze Datei zuerst prüfen (`backupCheck`, nennt das ungültige Feld, auch Unterlisten der Baustellen wie `auditHistory`),
   Übernahme mit Rückfall + Probe-Anzeige vor dem Speichern (scheitert sie → alter Stand, kein Sync), ohne `orsKey` bleibt der Schlüssel;
+  prüft auch `auditorMeta` pro Auditor (Textlisten `prefDepts`/`exclDepts`/`loginAliases`, Zahlen, Texte) und vorher frisch die Admin-Rolle
+  (`sbAdminNow` = `rpc/is_app_admin`; verwirft der Server trotzdem Teile → deutlicher Dialog `_sbRestoring`);
   Downloads (Sicherung, Rettungskopie) ohne Routen-Schlüssel (`backupVals`)
 - `01-basis` Dialoge (`uiDialog`, `askConfirm`, `askText`) und Rückgängig (`undoPoint`)
 - `02-karte` Karte (Leaflet): `initMap`, `renderMarkers`, `renderList`, `selEntry` (Detail-Panel)
@@ -98,13 +100,16 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   `updatePAPanelBadge`) des Tages; Admin wählt Auditor oder «alle» (`#dayplan-aud`, `dayPlanWho`/`dayPlanFillAud`;
   bei «alle» Marker in Auditor-Farbe mit Kürzel `dayPlanIcon`). Entfernt: Rechtsklick-Schnellaudit, Personen-Audit-Knopf auf der
   Karte, altes Beratungs-Fenster, Rapport-Outlook-Export (Outlook nur noch in der KW-Planung)
+- `js/merge.js`: Nutzungsstatistik `_usage` wird bei Konflikten ADDIERT (`mgMergeCount`, Listen positionsweise); Listen ohne id nach Inhalt (`mgCanon`)
 - `02-karte` `setView`: Tabs Karte / KW-Planung / Auditoren / Übersicht / Personen-Audits (Übersicht = Jahresübersicht `xl`, eigener Reiter `#tab-xl`; v3.53 hatte sie unter Auditoren verschoben, auf Wunsch zurück)
 - `04-auditoren-ferien` Ferien und Wunschferien (Gantt). Überschneidung (rot, ab `wf_overlap`) = verschiedene Personen pro Tag aus bewilligten Ferien + Wünschen,
   nur an Tagen mit Wunsch; vor «Bestätigen» zeigt `confirmWunsch` (via `ferAbsencesIn`), wer schon fehlt und wer beantragt hat.
   Gemeinsame Zeitleiste `#fer-both-chart` (`renderFerBoth`, `ferGanttHTML(...,'both')`): voll = bewilligt, schraffiert = Wunsch – seit v3.60
   die EINZIGE Ferien-Zeitleiste (`#fer-chart`/`#wf-chart` entfernt; `renderFerChart`/`renderWunschChart` zeichnen sie). Darunter «Ferien erfassen (Admin)» (ganze Karte `admin-only`, normale Benutzer sehen gleich die Wunschferien)
   mit Liste (standardmässig offen) und «Wunschferien» mit Liste. Fixe Ferien: nur Admin erfassen/bearbeiten/löschen;
-  Wünsche: eigene oder Admin. Bearbeiten über `uiForm()` (Formular-Dialog) oder Klick auf den Balken
+  Wünsche: eigene oder Admin. Bearbeiten über `uiForm()` (Formular-Dialog) oder Klick auf den Balken.
+  Bewilligen (`confirmWunsch`, v3.66) in zwei Schritten: erst Ferien speichern und auf die Bestätigung des Servers warten
+  (`sbWaitSaved`), dann den Wunsch entfernen – nur wenn er noch gleich ist (`ferWishSig`), sonst neu bestätigen lassen
 - `05-personen-audits` Personen-Audits und Personenregister
 - `06-rapporte` Rapporte (inkl. ICS-Export)
 - `07-kw-planung` KW-Planung / Kalender (`renderKW`, Wochenansicht)
@@ -133,15 +138,17 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   ohne Uhrzeit wartet in `tgSim` bis nach dem Baustellen-Mittag (eigene Pause vorher, Wartezeit = Nachbearbeitung), `sim.amN`/`amOver`,
   `_tgBetter` und `ok` beachten es. `tg_arrive_min` (Standard 10) = Ankommen vor jedem Baustellen-Audit (nicht nächste Einheit am
   gleichen Ort), Tagesbeginn bleibt = Beginn des ersten Audits; ebenso in der Handy-Route (`solveMobTimedRoute`: gleiche Regeln wie `tgSim` – Ankommen ausser bei
-  gleichem Ort `stop.loc`=`tgLocKey`, Vormittagslimit `tg_max_am`; seit v3.64)
+  gleichem Ort `stop.loc`=`tgLocKey`, Vormittagslimit `tg_max_am`; seit v3.64; gemeinsamer Rundgang nur Zusatzdauer `stop.pers`, jeder andere Stopp beendet den Besuch, seit v3.66).
+  Gespeicherte Handy-Route gilt nur bei gleichen Orten/Personen/Zeitregeln (`mobRouteValid`, `mobRulesSig`)
 - `12-tourguide` Tourguide / Tagesablauf-Simulation (`tg*`). Übernahme `tgApply` prüft den ganzen Vorschlag mit aktuellen Daten (`tgApplyProblems`/`tgStopProblem`: Auswahl `tgSelSig`,
   Planungen der Tage, Besuchstag, Bauferien, Ferien, Doppelplanung in der KW) – bei Problemen nichts übernehmen; Verschieben nur auf zulässige Tage (`tgMayDay`);
   neue Berechnung macht den alten Vorschlag sofort ungültig, überholte Berechnungen brechen ab (`_tgRun`).
   Nutzer-Entscheide 2026-12: nahe Baustellen um feste Termine haben Vorrang vor lange roten (`tg_force_days` = darf allein eine
   neue Gegend eröffnen); Gelbe nur ohne Überzeit (`tryDay`); fest erfasste Dauer `e.zeitbedarf` darf wie jede andere um `tg_audit_flex` gekürzt werden
   (Entscheid 2026-12-07; `_tgCalc.fixDur`/`stop.fixDur` bleiben nur als Info); «vorläufig» nur mit Personal in der AKTUELLEN Woche (`tgPersonalState`).
-  Übernahme vergleicht zusätzlich Fingerabdrücke von der Berechnung: Planungen inkl. Uhrzeit und Termine der Tage (`tgDaysSig`, auch
-  verwaiste Planungen) und Personal/Dauer/Ort/Ampel der neuen Stopps (`tgCandSig`).
+  Übernahme vergleicht zusätzlich Fingerabdrücke von der Berechnung: Planungen inkl. Uhrzeit, wirksamer Dauer, Kartenpunkt, Rundgang-Ort und Termine der Tage
+  (`tgDaysSig`, auch verwaiste Planungen; Rapporte mit Adresse über die Adresse, weil der Tourguide sie selbst geokodiert) und Personal der Zielwoche/Dauer/Ort/
+  Ampel an den gewählten Tagen der neuen Stopps (`tgCandSig`); `tgStopProblem` prüft auch ausgeschlossene Abteilungen (`tgDeptList`).
   Tourvorschau oben mit Kurzfassung (eingeplant / offen / zu entscheiden); «Letzte Übernahme rückgängig» (`tgLastApply`,
   `tgUndoApply`, `#tg-undo`) entfernt nur die damals erzeugten Planungen, nur für den Benutzer, der übernommen hat (`tgLastMine`,
   beim Abmelden gelöscht), und nur unveränderte (`tgPlanSnap`, Nutzer-Entscheid 2026-12-07: umgeplante bleiben). Arbeitsliste «Diese Woche klären» (`openWeekTodo`/
@@ -263,7 +270,15 @@ KW-Nummern auf 1–52 begrenzen oder mit `dateToKW()` vergleichen, ohne das Jahr
   «Im Team gespeichert ✓» / «💾 Nur auf diesem Gerät» / «⚠ Speichern fehlgeschlagen» (antippen = Sicherungsdatei `sbRescueDownload`);
   Abmelden mit offenen Änderungen (auch offline, auch bei vollem Speicher: `sbPendingMem`) bietet die Sicherungsdatei an.
   Ersetzt der Server-Stand eine lokale Kopie, bleibt sie in `anliker_lost_copy` (`sbKeepLostCopy`/`sbOfferLostCopy`), bis sie
-  heruntergeladen oder ausdrücklich verworfen wurde – auch nach Neuladen. `mgEq` vergleicht nach Inhalt (`mgCanon`, Schlüssel-Reihenfolge
+  heruntergeladen oder ausdrücklich verworfen wurde – auch nach Neuladen. Seit v3.66 eine LISTE von Kopien (je id, Datenbank, Konto;
+  `sbLostCopies` nur bei positiv passendem Konto, `sbDropLostCopy(id)` nur die gewählte; Abmelden bietet sie an). Wird sie VOR dem
+  Überschreiben gesichert; passt sie nicht in den Speicher, bleibt die alte lokale Kopie samt Merker (`_sbHoldLocal`: `saveLocal`/`sbSyncMark`
+  schreiben nicht) bis Download/Verwerfen. Offene Arbeit ohne bekannten Server-Stand (`at=null`) gilt nie als verwerfbar.
+  Rettungsabfrage `sbLostWorth`: Merker enthält `fields`, `ids` (geänderte Einträge pro Liste) und `rev` (Version der lokalen Kopie,
+  `anliker_local_rev`); passt `rev` nicht, werden alle Listen verglichen; bei id-Listen zählen nur eigene Einträge, nicht fremde Zusätze.
+  Verzögertes `save()` wird beim Verlassen/Hintergrund sofort lokal gesichert (`sbFlushLocal`).
+  Spalte mit SQL-NULL = feldgerechter Leerwert (`sbEmptyOf`, in `sbParseRow` für Abruf UND Schreibantwort); Ausnahme: Spalte fehlte beim
+  letzten Mal (Merker `miss`) → lokale Daten werden weitergeführt. `mgEq` vergleicht nach Inhalt (`mgCanon`, Schlüssel-Reihenfolge
   egal), weil der Admin-Schutz `deptMeta` über jsonb umsortiert. Spalte mit NULL ≠ fehlende Spalte (`sbAcceptWritten`); verworfene
   Ferien-Bewilligung holt den Wunsch zurück; `confirmWunsch` prüft die Admin-Rolle frisch (`rpc/is_app_admin`). Startadresse `audit_start` gehört `audit_start_owner`
   (`startAddr()`), andere Benutzer auf demselben Gerät sehen/nutzen sie nicht.
@@ -281,6 +296,11 @@ KW-Nummern auf 1–52 begrenzen oder mit `dateToKW()` vergleichen, ohne das Jahr
 - Admin-Schutz in der Datenbank (optional, `supabase/admin-schutz.sql` + Selbsttest `admin-schutz-selbsttest.sql`): Trigger
   `audit_state_guard_trg` verwirft bei Nicht-Admins Änderungen an ferien, auditors, auditorColors, ghostAudits, orsKey, auditTarget,
   deptMeta (ausser `_usage`) und Massenlöschungen (>10 Baustellen/Personen) – blockiert nie, verwirft nur. Neue Admin-Bereiche dort ergänzen.
+- Admin-Vorgänge «ganz oder gar nicht» (optional, `supabase/admin-funktionen.sql` + Selbsttest `admin-funktionen-selbsttest.sql`, ab v3.66):
+  `app_restore_backup(p)` (Backup laden) und `app_approve_wish(wish,fer,who)` (Wunschferien bewilligen) prüfen `is_app_admin()` und
+  schreiben in EINER Transaktion; Fehlercodes `AP_NOT_ADMIN`/`AP_WISH_GONE`/`AP_WISH_CHANGED`. App: `sbLock`/`sbRpcRow`/`sbUnlock`
+  (Sync angehalten, Antwortzeile via `sbMergeRemote`); fehlt die Funktion (404/PGRST202) → bisheriger Weg (Rückfall).
+  Neue Spalten auch dort in der Funktion `app_restore_backup` ergänzen.
 - RLS ist auf allen Tabellen aktiv; Zugriff nur für angemeldete Benutzer, Verlauf und
   Protokoll nur für Admins. Löschen der Zeile `audit_state` ist nicht erlaubt.
 
