@@ -24,3 +24,6 @@ REVIEW-*.md
 # Einsatzlisten-Konverter: bleibt rein lokal (Entscheid Nutzer 2026-12-08), Beispiel-Listen enthalten Namen → nie hochladen
 Einsatzlisten/
 beispiel_listen/
+
+# Unterlagen Spezialitäten AG (Einsatzliste, SiGeKo mit Namen/Telefonnummern) – nur lokal, nie hochladen
+Spezialitäten AG/
