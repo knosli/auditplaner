@@ -158,25 +158,47 @@ function ferAbsencesIn(von,bis,ohne,ohneWunschId){
   const ov=x=>x.von<=bis&&x.bis>=von;
   return{fix:ferien.filter(f=>ov(f)&&f.auditor!==ohne),wish:ferienWunsch.filter(w=>ov(w)&&w.id!==ohneWunschId&&w.auditor!==ohne)};
 }
+// Review v3.65 H6/H7: zwei getrennte Schritte, damit nie Ferien UND Wunsch fehlen:
+//  1. fixe Ferien anlegen und speichern – der Wunsch bleibt bestehen, bis der Server die Ferien bestätigt hat
+//  2. erst dann den Wunsch entfernen, und nur wenn er noch genau so aussieht wie bewilligt (sonst neu bestätigen lassen)
+// Fällt die Verbindung dazwischen aus, gibt es höchstens Ferien und Wunsch doppelt – der Wunsch lässt sich dann einzeln löschen.
+function ferWishSig(w){return JSON.stringify([w.auditor,w.von,w.bis,w.label||''])}
 async function confirmWunsch(id){
   const w=ferienWunsch.find(x=>x.id===id);if(!w)return;
+  const snap={...w},sig=ferWishSig(w);
+  const changed=()=>{const c=ferienWunsch.find(x=>x.id===id);return!c?'gelöscht':ferWishSig(c)!==sig?'geändert':'';};
   // Vor der Bewilligung zeigen, wer im Zeitraum schon fehlt bzw. Ferien beantragt hat – entscheiden tut der Bewilligende
   {const a=ferAbsencesIn(w.von,w.bis,w.auditor,w.id),NL=String.fromCharCode(10),line=x=>'• '+x.auditor+': '+fd(x.von<w.von?w.von:x.von)+' – '+fd(x.bis>w.bis?w.bis:x.bis)+(x.label?' ('+x.label+')':'');
    const msg='Wunsch von '+w.auditor+' bewilligen: '+fd(w.von)+' – '+fd(w.bis)+NL+NL
      +(a.fix.length?'Bereits bewilligt abwesend:'+NL+a.fix.map(line).join(NL):'Im Zeitraum fehlt sonst niemand (bewilligte Ferien).')
      +(a.wish.length?NL+NL+'Ebenfalls beantragt:'+NL+a.wish.map(line).join(NL):'')
      +NL+NL+'In Ferien übernehmen?';
-   if(!await uiDialog({msg,ok:'✓ Bewilligen',cancel:'Abbrechen'}))return;
-   if(!ferienWunsch.some(x=>x.id===id))return;}
+   if(!await uiDialog({msg,ok:'✓ Bewilligen',cancel:'Abbrechen'}))return;}
+  const stop=why=>{showToast('⚠ Der Wunsch wurde inzwischen '+why+' – bitte neu prüfen und bestätigen',6000);renderWunschList();renderWunschChart();};
+  if(changed())return stop(changed());
   // Rolle frisch in der Datenbank prüfen (nicht nur die Anzeige): ohne Admin-Recht würde der Server die Ferien verwerfen
   if(sbConnected){const ok=await sbFetch('rpc/is_app_admin',{method:'POST',body:'{}'});
-    if(ok!==true){showToast(ok===false?'⚠ Keine Admin-Berechtigung in der Datenbank – Wunsch bleibt bestehen':'⚠ Berechtigung konnte nicht geprüft werden (Verbindung?) – bitte nochmals versuchen',6000);return;}
-    if(!ferienWunsch.some(x=>x.id===id))return;}
-  ferien.push({id:Date.now(),auditor:w.auditor,von:w.von,bis:w.bis,label:w.label==='Wunsch'?'Ferien':w.label});
-  ferienWunsch=ferienWunsch.filter(x=>x.id!==id);
-  log('Ferien bestätigt ✓ (Wunsch)',w.auditor,'#10B981','');
-  renderWunschList();renderWunschChart();renderFerList();renderFerChart();saveNow();
-  showToast('✓ Bestätigt und übernommen: '+w.auditor);
+    if(ok!==true){showToast(ok===false?'⚠ Keine Admin-Berechtigung in der Datenbank – Wunsch bleibt bestehen':'⚠ Berechtigung konnte nicht geprüft werden (Verbindung?) – bitte nochmals versuchen',6000);return;}}
+  if(changed())return stop(changed());
+  // Schritt 1: Ferien (aus dem bestätigten Inhalt, nicht aus einem inzwischen geänderten Wunsch)
+  const fid=Date.now();
+  ferien.push({id:fid,auditor:snap.auditor,von:snap.von,bis:snap.bis,label:snap.label==='Wunsch'?'Ferien':snap.label});
+  log('Ferien bestätigt ✓ (Wunsch)',snap.auditor,'#10B981','');
+  renderFerList();renderFerChart();saveNow();
+  if(sbConnected||sbBase){
+    showToast('⏳ Ferien werden gespeichert…',3000);
+    const saved=await sbWaitSaved(()=>Array.isArray(sbBase&&sbBase.ferien)&&sbBase.ferien.some(f=>String(f.id)===String(fid)),20000);
+    if(!saved){
+      const gone=!ferien.some(f=>String(f.id)===String(fid));
+      showToast(gone?'⚠ Die Ferien wurden vom Server nicht übernommen – der Wunsch bleibt bestehen':'⚠ Ferien noch nicht im Team gespeichert (Verbindung?) – der Wunsch bleibt vorerst bestehen und kann danach gelöscht werden',7000);
+      renderWunschList();renderWunschChart();renderFerList();renderFerChart();return;
+    }
+  }
+  // Schritt 2: Wunsch entfernen – nur wenn er noch dem bewilligten entspricht
+  const ch=changed();
+  if(ch==='geändert'){showToast('⚠ Ferien gespeichert, aber der Wunsch wurde inzwischen geändert – er bleibt bestehen, bitte prüfen',7000);}
+  else if(!ch){ferienWunsch=ferienWunsch.filter(x=>x.id!==id);saveNow();showToast('✓ Bestätigt und übernommen: '+snap.auditor);}
+  renderWunschList();renderWunschChart();renderFerList();renderFerChart();
 }
 function renderWunschList(){
   const el=document.getElementById('wf-list');if(!el)return;

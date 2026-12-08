@@ -275,6 +275,15 @@ async function askAdminPw(what){
   showToast('✕ Passwort dreimal falsch – abgebrochen',3500);
   return false;
 }
+// Voll-Admin-Recht frisch in der Datenbank prüfen (rpc/is_app_admin). Ohne Verbindung zur Datenbank: nicht erlaubt,
+// solange jemand angemeldet ist (sonst würde die Änderung später beim Abgleich teilweise verworfen). Rückgabe true = Admin.
+async function sbAdminNow(what){
+  if(!sbConnected){if(_authUser){showToast('⚠ '+what+': keine Verbindung zur Datenbank – Berechtigung kann nicht geprüft werden. Bitte später nochmals versuchen.',6000);return false;}return true;}
+  const ok=await sbFetch('rpc/is_app_admin',{method:'POST',body:'{}'});
+  if(ok===true)return true;
+  showToast(ok===false?'⚠ '+what+': keine Admin-Berechtigung in der Datenbank':'⚠ '+what+': Berechtigung konnte nicht geprüft werden (Verbindung?) – bitte nochmals versuchen',6000);
+  return false;
+}
 // Rückgängig: vor einer Änderung aufrufen. Nach der Änderung erscheint unten ein Hinweis mit
 // «Rückgängig». Rückgängig nimmt nur die eigene Änderung zurück (Merge), Änderungen anderer
 // Benutzer, die inzwischen dazugekommen sind, bleiben erhalten.
@@ -327,6 +336,13 @@ function backupCheck(p){
   }
   if(p.auditors!=null&&!(Array.isArray(p.auditors)&&p.auditors.every(a=>typeof a==='string')))return'Feld «auditors» ist keine Namensliste';
   for(const f of ['auditorMeta','auditorColors'])if(p[f]!=null&&!isObj(p[f]))return`Feld «${f}» hat ein ungültiges Format`;
+  // Angaben pro Auditor (Review v3.65 H4): von Tourguide, Auditoren-Verwaltung und Login direkt als Liste/Zahl/Text verwendet
+  if(p.auditorMeta)for(const a in p.auditorMeta){const m=p.auditorMeta[a],w=`Feld «auditorMeta», Auditor «${String(a).slice(0,40)}»`;
+    if(m==null)continue;if(!isObj(m))return`${w}: kein gültiger Eintrag`;
+    for(const k of ['prefDepts','exclDepts','loginAliases'])if(m[k]!=null&&!(Array.isArray(m[k])&&m[k].every(x=>typeof x==='string')))return`${w}: «${k}» ist keine Textliste`;
+    for(const k of ['homeLat','homeLng','regionLat','regionLng','regionKm','soll','qms','ums','ams'])if(m[k]!=null&&m[k]!==''&&!Number.isFinite(+m[k]))return`${w}: «${k}» ist keine Zahl`;
+    for(const k of ['home','regionPlace','title'])if(m[k]!=null&&typeof m[k]!=='string')return`${w}: «${k}» ist kein Text`;}
+  if(p.auditorColors)for(const a in p.auditorColors)if(typeof p.auditorColors[a]!=='string')return`Feld «auditorColors», Auditor «${String(a).slice(0,40)}»: keine Farbe`;
   if(p.deptMeta!=null){
     if(!isObj(p.deptMeta))return'Feld «deptMeta» hat ein ungültiges Format';
     if(p.deptMeta.customDepts!=null&&!Array.isArray(p.deptMeta.customDepts))return'Feld «deptMeta.customDepts» ist keine Liste';
@@ -336,7 +352,10 @@ function backupCheck(p){
   if(p.orsKey!=null&&typeof p.orsKey!=='string')return'Feld «orsKey» ist kein Text';
   return'';
 }
-async function loadJSON(file,fromModal=false){if(!file)return;if(!await askAdminPw('Backup laden (ersetzt die Daten für alle Benutzer)'))return;const r=new FileReader();r.onload=e=>{
+async function loadJSON(file,fromModal=false){if(!file)return;if(!await askAdminPw('Backup laden (ersetzt die Daten für alle Benutzer)'))return;
+  // Review v3.65 H5: Voll-Admin-Recht JETZT in der Datenbank prüfen (nicht nur die Anzeige) – sonst würde der Server nur einen Teil übernehmen
+  if(!await sbAdminNow('Backup laden'))return;
+  const r=new FileReader();r.onload=e=>{
   const st=document.getElementById('json-st');
   let p;try{p=JSON.parse(e.target.result);}catch(ex){showToast('⚠ Fehler: Datei ist kein lesbares JSON',4000);return;}
   const err=backupCheck(p);if(err){if(st)st.textContent='⚠ '+err;showToast('⚠ Sicherung nicht geladen: '+err,6000);return;}
@@ -350,7 +369,7 @@ async function loadJSON(file,fromModal=false){if(!file)return;if(!await askAdmin
   try{sbRefreshUI();if(typeof renderXL==='function')renderXL();}
   catch(ex){for(const f in before){try{SB_FIELDS[f].set(before[f]);}catch(e2){}}tlog=tlogBefore;try{sbRefreshUI();}catch(e3){}
     const m='Die Daten lassen sich nicht anzeigen ('+ex.message+')';if(st)st.textContent='⚠ '+m;showToast('⚠ Sicherung nicht geladen: '+m,6000);return;}
-  if(st)st.textContent=`✓ ${data.length} Baustellen, ${plans.length} Planungen`;saveNow();buildCalBS();if(fromModal)setTimeout(closeModal,1400);else showToast('✓ Sicherung geladen',2500);
+  if(st)st.textContent=`✓ ${data.length} Baustellen, ${plans.length} Planungen`;_sbRestoring=true;saveNow();buildCalBS();if(fromModal)setTimeout(closeModal,1400);else showToast('✓ Sicherung geladen',2500);
 };r.readAsText(file);}
 
 

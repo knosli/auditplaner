@@ -148,4 +148,18 @@ t('Datenbank sortiert Schlüssel um (jsonb) → trotzdem gleich, Listen-Reihenfo
   assert.ok(mgEq({a:1,b:undefined},{a:1}));assert.ok(mgEq(undefined,undefined));assert.ok(!mgEq(undefined,null));
 });
 
+t('Review v3.65 M6: Nutzungszähler werden addiert (auch Wochentage positionsweise)',()=>{
+  const U=(n,wd)=>({customDepts:[],deptMeta:{_usage:{all:{k:{n,wd,l:''}}}}});
+  const b=U(10,[10,0,0,0,0,0,0]),l=U(11,[11,0,0,0,0,0,0]),r=U(12,[10,2,0,0,0,0,0]);
+  const m=mgMerge(b,l,r).deptMeta._usage.all.k;
+  assert.strictEqual(m.n,13);assert.deepStrictEqual(m.wd,[11,2,0,0,0,0,0]);
+  const m2=mgMerge({deptMeta:{_usage:{all:{}}}},{deptMeta:{_usage:{all:{a:{n:1}}}}},{deptMeta:{_usage:{all:{a:{n:2},b:{n:1}}}}}).deptMeta._usage.all;
+  assert.strictEqual(m2.a.n,3);assert.strictEqual(m2.b.n,1);
+  assert.deepStrictEqual(mgMerge({x:1},{x:2},{x:3}),{x:2});   // andere Felder: eigene Änderung gewinnt
+});
+
+t('Review v3.65 M7: Listen ohne id vergleichen nach Inhalt (Schlüssel-Reihenfolge egal)',()=>{
+  assert.deepStrictEqual(mgMerge([{a:1,b:2}],[],[{b:2,a:1},{c:3}]),[{c:3}]);
+});
+
 console.log(`\n${n} Tests bestanden`);

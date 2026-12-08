@@ -50,9 +50,23 @@ function mgMergeObj(b,l,r){
     if(inB&&!inR&&(!inL||mgEq(l[k],b[k])))continue; // anderswo gelöscht
     if(!inL){out[k]=r[k];continue;}
     if(!inR){out[k]=l[k];continue;}
-    out[k]=mgMerge(b[k],l[k],r[k]);
+    // Nutzungsstatistik (deptMeta._usage): Zähler beider Seiten addieren statt «eigene gewinnt» (Review v3.65 M6)
+    out[k]=k==='_usage'?mgMergeCount(b[k],l[k],r[k]):mgMerge(b[k],l[k],r[k]);
   }
   return out;
+}
+// Zähler zusammenführen: Zahlen = Basis + eigener Zuwachs + fremder Zuwachs; Listen positionsweise (z.B. Wochentage);
+// Objekte Schlüssel für Schlüssel; Texte wie sonst (eigene Änderung gewinnt).
+function mgMergeCount(b,l,r){
+  if(l===undefined)return r;if(r===undefined)return l;
+  if(typeof l==='number'&&typeof r==='number'){const bn=typeof b==='number'?b:0;return Math.max(0,l+r-bn);}
+  if(Array.isArray(l)&&Array.isArray(r)){const B=Array.isArray(b)?b:[],out=[];
+    for(let i=0;i<Math.max(l.length,r.length);i++)out.push(mgMergeCount(B[i],i<l.length?l[i]:B[i],i<r.length?r[i]:B[i]));
+    return out;}
+  if(mgIsObj(l)&&mgIsObj(r)){const B=mgIsObj(b)?b:{},out={};
+    for(const k of new Set([...Object.keys(r),...Object.keys(l)]))out[k]=mgMergeCount(B[k],k in l?l[k]:B[k],k in r?r[k]:B[k]);
+    return out;}
+  return mgMerge(b,l,r);
 }
 
 function mgMergeById(b,l,r){
@@ -73,7 +87,7 @@ function mgMergeById(b,l,r){
 // Listen ohne ids (z.B. Namen, ältere Planungen): Einträge werden als Ganzes verglichen.
 // Hinzufügen und Entfernen beider Seiten wird übernommen; gleiche Ergänzungen nur einmal.
 function mgMergeSet(b,l,r){
-  const key=x=>JSON.stringify(x);
+  const key=x=>mgCanon(x);   // nach Inhalt (Schlüssel-Reihenfolge egal), wie mgEq – Review v3.65 M7
   const cnt=a=>{const m=new Map();for(const x of a){const k=key(x);m.set(k,(m.get(k)||0)+1);}return m;};
   const B=cnt(b),L=cnt(l),R=cnt(r),F=new Map();
   for(const k of new Set([...B.keys(),...L.keys(),...R.keys()])){
@@ -198,7 +212,7 @@ function mgDescribe(before,after){
     const x=before[f],y=after[f];
     if(x===undefined||y===undefined||mgEq(x,y))continue;
     if(Array.isArray(x)&&Array.isArray(y)){
-      const cx=new Set(x.map(v=>JSON.stringify(v))),cy=new Set(y.map(v=>JSON.stringify(v)));
+      const cx=new Set(x.map(v=>mgCanon(v))),cy=new Set(y.map(v=>mgCanon(v)));
       let add=0,del=0;cy.forEach(v=>{if(!cx.has(v))add++;});cx.forEach(v=>{if(!cy.has(v))del++;});
       const parts=[];
       if(add&&del&&add===del)parts.push(add+' geändert');
@@ -238,4 +252,4 @@ function mgSafe(v){
   return v;
 }
 
-if(typeof module!=='undefined')module.exports={mgSafe,mgClone,mgEq,mgCanon,mgMerge,mgMergeAll,mgMergeSet,mgMergeById,mgDescribe};
+if(typeof module!=='undefined')module.exports={mgSafe,mgClone,mgEq,mgCanon,mgMerge,mgMergeCount,mgMergeAll,mgMergeSet,mgMergeById,mgDescribe};

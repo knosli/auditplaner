@@ -581,7 +581,7 @@ function mobAutoRoute(){
   // Route passt zu den offenen Stopps – ausser sie wurde ab Startadresse gerechnet und es gibt inzwischen einen frischen GPS-Standort
   if(old&&mobRouteValid(all)&&!(old.startKind==='home'&&freshGPS)&&!gpsExpired)return;
   const locSig=freshGPS?'GPS:'+Number(_mobGPSPos.lat).toFixed(3)+','+Number(_mobGPSPos.lng).toFixed(3):'HOME:'+(startAddr()||'');
-  const sig=_mobDate+'#'+all.map(s=>[s.key,s.lat,s.lng,s.time,s.dur].join(':')).sort().join('|')+'#'+(_mobFirstPin[_mobDate]||'')+'#'+locSig;
+  const sig=_mobDate+'#'+all.map(s=>[s.key,s.lat,s.lng,s.time,s.dur,s.loc||'',s.pers??''].join(':')).sort().join('|')+'#'+(_mobFirstPin[_mobDate]||'')+'#'+locSig+'#'+mobRulesSig();
   if(_mobAutoTried===sig)return;                               // gleiche Lage schon versucht (z.B. keine Startadresse)
   _mobAutoTried=sig;
   // Nach einem ERLEDIGTEN Stopp startet die Route ab dieser Baustelle. Ein entfernter Stopp, für den es keinen Beleg
@@ -631,7 +631,7 @@ function mobDayStopList(dayPlans,dayBeratPlans,dayPersonPlans){
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
     const pt=timeOf(p),ft=fvDayOK(e,p.date)?fvTime(e):null;   // einmaliger Termin geht dem festen Besuchstermin vor
     const time=pt!=null?pt:(ft!=null&&Number.isFinite(+ft)?+ft:null);
-    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e,dateToKW(p.date),isoYear(p.date))||0),fixDur:!!e.zeitbedarf,loc:tgLocKey(e)});
+    out.push({key:'P'+p.bsId,type:'P',ref:p,lat:e.lat,lng:e.lng,addr:e.addr||'',name:e.name,time,dur:Math.max(0,+tgAuditMin(e,dateToKW(p.date),isoYear(p.date))||0),fixDur:!!e.zeitbedarf,loc:tgLocKey(e),pers:tgPersCount(e,dateToKW(p.date),isoYear(p.date))});
   });
   dayBeratPlans.forEach(p=>{
     const e=data.find(x=>x.id===p.bsId);if(!e)return;
@@ -664,9 +664,12 @@ function mobRouteValid(stops){
     const c=r.coords[s.key],geo=mobGeo(s);
     if(geo!==!!c)return false;
     if(geo&&(Math.abs(+s.lat-c.lat)>0.000001||Math.abs(+s.lng-c.lng)>0.000001))return false;
+    if(r.locs&&((s.loc||null)!==(r.locs[s.key]??null)||(s.pers??null)!==(r.pers[s.key]??null)))return false;   // M5: gemeinsamer Rundgang geändert
     return(s.time??null)===(r.times[s.key]??null)&&(+s.dur||0)===(r.durations[s.key]??0);
-  });
+  })&&(!r.rules||r.rules===mobRulesSig());
 }
+// Zeitregeln, mit denen eine Route gerechnet wurde (Review v3.65 M5): ändern sie, gilt die Route nicht mehr
+function mobRulesSig(){return['tg_day_start','tg_znueni_start','tg_znueni_dur','tg_znueni_through','tg_lunch_start','tg_lunch_dur','tg_audit_flex','tg_arrive_min','tg_max_am','tg_min_1_3','tg_min_4_9','tg_min_10_19','tg_min_20','tg_min_unknown'].map(k=>S(k)).join(',');}
 function mobRouteBannerHTML(stops){
   const withCoords=stops.filter(mobGeo),noCoord=stops.filter(s=>!mobGeo(s));
   if(withCoords.length<1)return'';
@@ -839,11 +842,16 @@ function solveMobTimedRoute(D,start,nodes,end,stops,date,first){
     // Audit) bekommen es also; höchstens tg_max_am Audits beginnen vor dem Baustellen-Mittag, weitere ohne Uhrzeit erst danach.
     const ARR=S('tg_arrive_min'),MAXAM=S('tg_max_am');
     const st0=stops[seq[0]-1];
-    let t=Math.max(S('tg_day_start')*60-firstDrive-(st0&&st0.type==='P'?ARR:0),nowMinute),drive=0,late=0,cur=start,gKey=null,amN=0;
+    let t=Math.max(S('tg_day_start')*60-firstDrive-(st0&&st0.type==='P'?ARR:0),nowMinute),drive=0,late=0,cur=start,gKey=null,gPers=0,gDur=0,amN=0;
     for(const n of seq){
       const tr=D[cur][n]/60;drive+=tr;const stp=stops[n-1],tm=time(n);let du=duration(n);const AF=AF0;   // auch fest erfasste Dauer darf gekürzt werden (Nutzer-Entscheid 2026-12-07)
       const isP=stp.type==='P',sameLoc=isP&&!!stp.loc&&stp.loc===gKey;
-      if(isP)gKey=stp.loc||null;
+      // Gemeinsamer Rundgang wie tgSim (Review v3.65 H9): folgt eine Einheit am gleichen Ort DIREKT auf die vorherige, kommt nur die
+      // zusätzliche Rundgangdauer dazu (Personen aller Einheiten zusammen). Jeder andere Stopp (z.B. Beratung) beendet den Besuch.
+      if(isP&&stp.loc){
+        if(sameLoc){const pn=+stp.pers||0;du=Math.max(0,tgMinForCount(gPers+pn)-gDur);gPers+=pn;gDur+=du;}
+        else{gKey=stp.loc;gPers=+stp.pers||0;gDur=du;}
+      }else gKey=null;
       const arr=isP&&!sameLoc?ARR:0;
       if(isP&&!sameLoc&&tm==null&&amN>=MAXAM&&t+tr+arr<LS)t=Math.max(t,BE-tr-arr);
       let st=t+tr+arr;
@@ -944,7 +952,8 @@ async function computeMobRoute(opts){
       start:{lat:+startPt.lat,lng:+startPt.lng},home:home?{lat:+home.lat,lng:+home.lng}:null,homeAddr:startAddr()||'',
       coords:Object.fromEntries(stops.map(s=>[s.key,{lat:+s.lat,lng:+s.lng,name:s.name}])),
       times:Object.fromEntries(all.map(s=>[s.key,s.time??null])),
-      durations:Object.fromEntries(all.map(s=>[s.key,+s.dur||0]))};
+      durations:Object.fromEntries(all.map(s=>[s.key,+s.dur||0])),
+      locs:Object.fromEntries(all.map(s=>[s.key,s.loc||null])),pers:Object.fromEntries(all.map(s=>[s.key,s.pers??null])),rules:mobRulesSig()};
     if(!opts.silent){
       if(late>0.5)showToast('Achtung: Fixtermine voraussichtlich verspätet (ca. '+Math.ceil(late)+' min) – Tagesplan prüfen',5000);
       else if(src==='air')showToast(mobWhyText(why),4000);

@@ -76,8 +76,10 @@ function pauseOverAt(e,ds){return!!(e.paused&&e.pauseUntil&&e.pauseUntil<=ds);}
 // Hauptregion eines Auditors: Umkreis (km) um einen Ort (leer = Startadresse), Auditoren verwalten
 function tgRegionCenter(m){return m.regionPlace?(m.regionLat&&m.regionLng?[+m.regionLat,+m.regionLng]:null):(m.homeLat&&m.homeLng?[+m.homeLat,+m.homeLng]:null);}
 function tgInRegion(aud,e){const m=auditorMeta[aud]||{},c=tgRegionCenter(m);return!!(m.regionKm>0&&c&&e&&e.lat&&e.lng&&haversine(c[0],c[1],+e.lat,+e.lng)<=+m.regionKm);}
+// Abteilungsliste eines Auditors (bevorzugt/ausgeschlossen) – nur Texte, Fehlformate (z.B. aus alten Sicherungen) zählen als leer
+function tgDeptList(aud,k){const v=(auditorMeta[aud]||{})[k];return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}
 function tgCandidates(aud,kw,noPers,dayDates,noGeo,bfList,provIds=new Set()){
-  const m=auditorMeta[aud]||{};const pref=new Set(m.prefDepts||[]),excl=new Set(m.exclDepts||[]);
+  const pref=new Set(tgDeptList(aud,'prefDepts')),excl=new Set(tgDeptList(aud,'exclDepts'));
   const ks=kwToDate(kw),ke=kwToDate(kw+1);
   const plannedThisKW=new Set(plans.filter(p=>p.date>=ks&&p.date<ke).map(p=>p.bsId));
   const days=dayDates||[null];
@@ -263,16 +265,20 @@ function tgPlanDay(d,bsNodes){
 let _tg=null,_tgCalc=null,_tgRun=0;   // _tgRun: Zähler der Berechnungen – nur die jüngste darf ihr Ergebnis zeigen
 // Auswahl im Tourguide-Fenster als Text (Auditor|KW|Tage) – ein Vorschlag gilt nur für genau diese Auswahl
 // Fingerabdruck der Tage (H5/M5): eigene Planungen inkl. Uhrzeit (auch verwaiste), Termine (Zeit, Dauer, Ort) – vor und nach der Berechnung gleich gelesen
+// Review v3.65 H8: bei geplanten Baustellen auch die wirksame Dauer, den Kartenpunkt und den gemeinsamen Rundgang (Ort, Personen) vergleichen.
+// M4: Termine mit Adresse über die Adresse (der Tourguide setzt ihren Kartenpunkt während der Berechnung selbst), sonst über den Kartenpunkt.
 function tgDaysSig(aud,dayDates){
-  return dayDates.map(ds=>JSON.stringify([
-    plans.filter(p=>p.date===ds&&p.auditor===aud).map(p=>[String(p.id),p.bsId,p.time||'']).sort((a,b)=>a[0].localeCompare(b[0])),
-    tgDayEvents(aud,ds).map(ev=>[ev.kind,ev.label,ev.time??null,ev.dur,ev.lat??null,ev.lng??null])]));
+  return dayDates.map(ds=>{const k=dateToKW(ds),y=isoYear(ds);return JSON.stringify([
+    plans.filter(p=>p.date===ds&&p.auditor===aud).map(p=>{const e=data.find(x=>x.id===p.bsId);
+      return[String(p.id),p.bsId,p.time||'',e?[tgAuditMin(e,k,y),e.lat??null,e.lng??null,tgLocKey(e),tgPersCount(e,k,y),fvTime(e)]:null];}).sort((a,b)=>a[0].localeCompare(b[0])),
+    tgDayEvents(aud,ds).map(ev=>[ev.kind,ev.label,ev.time??null,ev.dur,ev.kind==='rp'&&ev.addr?['a',ev.addr]:[ev.lat??null,ev.lng??null]])]);});
 }
-// Fingerabdruck der vorgeschlagenen Baustellen: Personal der Woche, Dauer, Besuchsfenster, Kartenpunkt
-function tgCandSig(ids,kw){
+// Fingerabdruck der vorgeschlagenen Baustellen: Personal der geplanten Woche (Zustand und Zahl), wirksame Dauer, Besuchsfenster,
+// Kartenpunkt, Ampel an den gewählten Tagen (M4: nicht die heutige Ampel und nicht der letzte Personalwert irgendeiner Woche)
+function tgCandSig(ids,kw,dayDates){
   const k=kwNum(kw),y=kwYear(kw);
-  return new Map(ids.map(id=>{const e=data.find(x=>x.id===id);if(!e)return[id,'-'];const h=persForKW(e,k,y);
-    return[id,JSON.stringify([h?h.count:null,e.lastPersonalCount??null,e.zeitbedarf||null,e.fixVisit||null,e.lat,e.lng,status(e)])];}));
+  return new Map(ids.map(id=>{const e=data.find(x=>x.id===id);if(!e)return[id,'-'];
+    return[id,JSON.stringify([tgPersonalState(e,k,y),tgPersCount(e,k,y),tgAuditMin(e,k,y),e.fixVisit||null,e.lat,e.lng,tgLocKey(e),(dayDates||[]).map(ds=>tgUrgency(e,ds)??null)])];}));
 }
 function tgSelSig(){return[document.getElementById('tg-aud').value,document.getElementById('tg-kw').value,[...document.querySelectorAll('#tg-days input:checked')].map(x=>x.value).join(',')].join('|');}
 async function tgCompute(){
@@ -314,7 +320,7 @@ async function tgCompute(){
   const noPers=[];
   const noGeo=[],bfList=[],provIds=new Set();
   const cands=tgCandidates(aud,kw,noPers,dayDates,noGeo,bfList,provIds);
-  const candSig=tgCandSig(cands.map(x=>x.e.id),kw);
+  const candSig=tgCandSig(cands.map(x=>x.e.id),kw,dayDates);
   const fixedAll=[...new Set(fixedPlans.flat())];
   const evPts=events.flat().filter(ev=>ev.lat&&ev.lng);
   // Die gehostete ORS-Vollmatrix ist auf 3500 Quell-/Ziel-Paare begrenzt (max. 59 Punkte).
@@ -596,6 +602,8 @@ function tgStopProblem(R,e0,ds){
   if(!fvDayOK(e,ds))return'fester Besuchstag: '+fvLabel(e);
   const bf=bauferienAt(e,ds);if(bf)return'Bauferien '+bf.dept;
   if(distIsFerien(R.aud,ds))return R.aud+' hat Ferien';
+  // Review v3.65 H8: Abteilung inzwischen für diesen Auditor ausgeschlossen?
+  {const ex=tgDeptList(R.aud,'exclDepts');const d=deptParts(e.dept).find(x=>ex.includes(x));if(d)return'Abteilung «'+d+'» für '+R.aud+' ausgeschlossen';}
   const ks=kwToDate(R.kw),ke=kwToDate(R.kw+1);
   const other=plans.find(p=>p.bsId===e.id&&p.date>=ks&&p.date<ke);
   if(other)return'diese Woche schon geplant ('+(other.auditor||'?')+', '+fd(other.date)+')';
@@ -613,7 +621,7 @@ function tgApplyProblems(R){
   R.dayDates.forEach((ds,d)=>{if(R.daysSig&&nowDays[d]!==R.daysSig[d])out.push(fd(ds)+': Planungen oder Termine haben sich seit der Berechnung geändert');});
   // Vorgeschlagene Baustellen: Personal, Dauer, Besuchsfenster, Kartenpunkt, Ampel noch wie berechnet?
   const newIds=[];R.sets.forEach(set=>set.forEach(j=>{if(!R.fixedIds.has(j)&&!R.removed.has(j)){const e=R.nodeEntry.get(j);if(e)newIds.push(e.id);}}));
-  if(R.candSig){const nowC=tgCandSig(newIds,R.kw);newIds.forEach(id=>{if(nowC.get(id)!==R.candSig.get(id)){const e=data.find(x=>x.id===id);out.push((e?e.name:'Baustelle')+': Personal, Dauer oder Ort hat sich seit der Berechnung geändert');}});}
+  if(R.candSig){const nowC=tgCandSig(newIds,R.kw,R.dayDates);newIds.forEach(id=>{if(nowC.get(id)!==R.candSig.get(id)){const e=data.find(x=>x.id===id);out.push((e?e.name:'Baustelle')+': Personal, Dauer oder Ort hat sich seit der Berechnung geändert');}});}
   R.sets.forEach((set,d)=>set.forEach(j=>{
     if(R.fixedIds.has(j)||R.removed.has(j))return;
     const e=R.nodeEntry.get(j),ds=R.dayDates[d];
