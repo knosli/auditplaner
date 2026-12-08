@@ -20,3 +20,6 @@ Personal_Import_*.json
 nutzung-auswertung.json
 anliker_lokal_ungesichert_*.json
 REVIEW-*.md
+
+# Einsatzlisten-Konverter: echte Beispiel-Listen enthalten Namen → nie hochladen
+beispiel_listen/
