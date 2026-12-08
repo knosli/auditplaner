@@ -21,5 +21,6 @@ nutzung-auswertung.json
 anliker_lokal_ungesichert_*.json
 REVIEW-*.md
 
-# Einsatzlisten-Konverter: echte Beispiel-Listen enthalten Namen → nie hochladen
+# Einsatzlisten-Konverter: bleibt rein lokal (Entscheid Nutzer 2026-12-08), Beispiel-Listen enthalten Namen → nie hochladen
+Einsatzlisten/
 beispiel_listen/

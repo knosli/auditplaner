@@ -31,7 +31,7 @@ Beratungen, Rapporten und Ferien der Auditoren. Sprache der Oberfläche: Deutsch
   Eigene Adresse (eigene Origin, volle Trennung von Live): Repository-Variable `TEST_DOMAIN` (siehe `TESTUMGEBUNG.md`).
 - Erst nach erfolgreichem Test Pull Request nach `main` (= live). Nie ohne ausdrückliche Zustimmung des Nutzers mergen.
 - Einrichtung und Anleitung für Nicht-Fachleute: `TESTUMGEBUNG.md` (Infomaniak = optional, nicht eingerichtet: `DEPLOY_INFOMANIAK.md`). Der Nutzer ist kein Entwickler: Schritte einfach und genau erklären.
-- Der Einsatzlisten-Konverter liegt als eigenständige Datei in `tools/Einsatzlisten_Konverter.html` (keine Verbindung zum Planer, wird nicht ausgeliefert).
+- Der Einsatzlisten-Konverter liegt **nur lokal** in `Einsatzlisten/Einsatzlisten_Konverter/` (Entscheid Nutzer 2026-12-08: nie ins Repository/GitHub, per `.gitignore` ausgeschlossen; keine Verbindung zum Planer). Anleitung, Regeln und Tests dort im `README.md`, Test `node Einsatzlisten/Einsatzlisten_Konverter/tests/vergleich.js`. Die Bezeichnungen der Einheiten sind im Planer die «Quelle» → nicht umbenennen.
 
 ## Dateien
 
@@ -212,6 +212,8 @@ Neue Funktionen in die thematisch passende Datei; neue Datei = neuer `<script>`-
   Import-Vorschau: ausklappbare Übersicht aller erkannten Baustellen (Personal Vorwoche → Import-KW, ±, «Was passiert»;
   folgt den Häkchen; zeigt auch, aus welchen Listen eine Zahl kommt: `piSourcesHTML`) `piRenderOverview`/`piOverviewRows`/`piPrevKW`, oben in `#pi-groups`
   Doppelte Zeilen werden nur innerhalb EINER Liste zusammengefasst (gleiche Baustelle auf zwei Listen = addieren)
+  Einsatzliste (Quelle) → Abteilung: `piQuelleDept` = Zuordnung von Hand (`deptMeta._quelleMap`), sonst `autoMapQuelle` (Name gleich/enthalten,
+  seit v3.68 auch tolerant bei Schreibweise: nur Buchstaben, doppelte wie einfache – «Läderach» ↔ Abteilung «Läderrach Weibel AG»)
   Zuordnung Listenzeile → Baustelle `piMatchBaustelle`: PSP, dann Alias, dann ähnlicher Name – Namens-Treffer nie bei anderer PSP (`pspConflict`)
   Einordnung in Eimer: `piClassify` (auch nach manuellem «Zuordnen» in `piResolveUnknown`: Zeile wird mit einer schon vorhandenen
   Zeile derselben Baustelle zusammengefasst, sonst landet sie in zwei Eimern); Häkchen der Vorschau bleiben beim Neuzeichnen
