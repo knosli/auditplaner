@@ -324,6 +324,21 @@ async function sbPush(){
   if(sbPushAgain){sbPushAgain=false;sbPush();}
 }
 
+// ─── Admin-Vorgänge als EIN Datenbank-Vorgang (supabase/admin-funktionen.sql, ab v3.66) ───
+// Sync kurz anhalten (kein eigenes Speichern dazwischen), Datenbank-Funktion aufrufen, ihre Antwortzeile wie einen Abruf übernehmen.
+async function sbLock(ms=20000){const t0=Date.now();while(sbBusy){if(Date.now()-t0>ms)return false;await new Promise(r=>setTimeout(r,200));}sbBusy=true;clearTimeout(sbRetryT);return true;}
+function sbUnlock(){sbBusy=false;if(sbPushAgain||sbHasPending()){sbPushAgain=false;sbPush();}}
+// Rückgabe {row} | {missing:true} (Skript noch nicht ausgeführt) | {err:'AP_…' oder Text}
+async function sbRpcRow(fn,args){
+  const res=await sbFetch('rpc/'+fn,{method:'POST',body:JSON.stringify(args)});
+  if(res&&typeof res==='object'&&!Array.isArray(res)&&'id' in res&&'updated_at' in res)return{row:res};
+  if(sbLastStatus===404||/PGRST202|Could not find the function/i.test(sbLastErr||''))return{missing:true};
+  let m='';try{m=JSON.parse(sbLastErr).message||'';}catch(e){m=sbLastErr||'';}
+  return{err:m||(sbLastStatus?'Fehler '+sbLastStatus:'keine Verbindung')};
+}
+const SB_RPC_ERR={AP_NOT_ADMIN:'keine Admin-Berechtigung in der Datenbank',AP_NO_ROW:'Datenzeile fehlt in der Datenbank',AP_BAD_INPUT:'ungültige Angaben',
+  AP_WISH_GONE:'der Wunsch ist auf dem Server nicht mehr vorhanden',AP_WISH_CHANGED:'der Wunsch wurde inzwischen geändert'};
+function sbRpcErrText(e){return SB_RPC_ERR[e]||e;}
 // Warten, bis eine Bedingung auf dem bestätigten Server-Stand (sbBase) erfüllt ist – z.B. «Ferien gespeichert».
 // Rückgabe false bei Zeitüberschreitung oder wenn das Speichern fehlgeschlagen ist und nichts mehr läuft.
 async function sbWaitSaved(cond,ms){

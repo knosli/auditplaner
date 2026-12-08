@@ -94,6 +94,36 @@ const res=await pg.evaluate(async()=>{
    _mobRoute={date:_mobDate,keys:['P1'],coords:{P1:{lat:47,lng:8}},times:{P1:null},durations:{P1:40},locs:{P1:'a'},pers:{P1:2},rules:mobRulesSig(),homeAddr:startAddr()||''};
    ok('M5 unverändert gültig',mobRouteValid(st));
    ok('M5 Ortsschlüssel geändert → ungültig',!mobRouteValid([{...st[0],loc:'L:g1'}]));_mobRoute=null;}
+  // Datenbank-Funktionen (supabase/admin-funktionen.sql) mit simuliertem Server: ganz oder gar nicht, Rückfall ohne Skript
+  {const oF=window.fetch,oC=sbConnected,oD=uiDialog;let mode='ok',srv=null,calls=[];
+   const J=(b,st=200)=>new Response(typeof b==='string'?b:JSON.stringify(b),{status:st,headers:{'Content-Type':'application/json'}});
+   window.fetch=async(url,o={})=>{const u=String(url),m=(o.method||'GET');calls.push(m+' '+u.replace(/^.*rest\/v1\//,''));
+     if(/rpc\/is_app_admin/.test(u))return J(true);
+     if(/rpc\/app_approve_wish/.test(u)){if(mode==='missing')return J({code:'PGRST202',message:'Could not find the function'},404);
+       if(mode==='changed')return J({code:'P0001',message:'AP_WISH_CHANGED'},400);
+       const a=JSON.parse(o.body);const f=JSON.parse(srv.ferien),w=JSON.parse(srv.ferienWunsch);
+       srv={...srv,ferien:JSON.stringify([...f,a.fer]),ferienWunsch:JSON.stringify(w.filter(x=>String(x.id)!==String(a.wish.id))),updated_at:'T'+calls.length,updated_by:a.who};return J(srv);}
+     if(/rpc\/app_restore_backup/.test(u)){if(mode==='noadmin')return J({code:'P0001',message:'AP_NOT_ADMIN'},400);
+       const a=JSON.parse(o.body).p;srv={...srv,...a,updated_at:'T'+calls.length};return J(srv);}
+     if(/audit_log/.test(u))return new Response('',{status:201});
+     if(/audit_state/.test(u)&&m==='PATCH'){srv={...srv,...JSON.parse(o.body)};return J([srv]);}
+     if(/audit_state/.test(u))return J([srv]);
+     return J({},404);};
+   const reset=()=>{ferien=[];ferienWunsch=[{id:7,auditor:'X',von:'2030-03-02',bis:'2030-03-06',label:'Wunsch'}];plans=[];data=[{id:1,name:'Alt'}];
+     srv={...sbRowFrom(sbCollect()),id:1,updated_at:'T0',updated_by:''};sbBase=null;sbMergeRemote(srv);sbConnected=true;sbBusy=false;};
+   uiDialog=async()=>true;
+   reset();mode='ok';await confirmWunsch(7);await new Promise(r=>setTimeout(r,300));
+   ok('DB Bewilligung in einem Vorgang: Ferien da, Wunsch weg, keine zwei Schreibvorgänge',ferien.length===1&&!ferienWunsch.length&&JSON.parse(srv.ferien).length===1&&!calls.some(c=>/^PATCH/.test(c)),calls.join(' | '));
+   reset();mode='changed';calls=[];await confirmWunsch(7);
+   ok('DB geänderter Wunsch auf dem Server → nichts geändert',calls.some(c=>/app_approve_wish/.test(c))&&!ferien.length&&ferienWunsch.length===1&&JSON.parse(srv.ferien).length===0);
+   reset();mode='missing';calls=[];await confirmWunsch(7);await new Promise(r=>setTimeout(r,500));
+   ok('DB ohne Skript: Rückfall in zwei Schritten funktioniert',ferien.length===1&&!ferienWunsch.length&&JSON.parse(srv.ferien).length===1&&JSON.parse(srv.ferienWunsch).length===0,calls.join(' | '));
+   reset();mode='noadmin';calls=[];const st=document.createElement('div');
+   await loadJSONApply({data:[{id:2,name:'Ersatz'}],plans:[{id:5,bsId:2,auditor:'X',date:'2030-01-07'}]},st,false);
+   ok('DB Backup ohne Admin-Recht: lokal alter Stand, Server unverändert',data[0].name==='Alt'&&!plans.length&&JSON.parse(srv.data)[0].name==='Alt'&&!calls.some(c=>/^PATCH/.test(c)),st.textContent);
+   reset();mode='ok';calls=[];await loadJSONApply({data:[{id:2,name:'Ersatz'}],plans:[{id:5,bsId:2,auditor:'X',date:'2030-01-07'}]},st,false);await new Promise(r=>setTimeout(r,300));
+   ok('DB Backup als Admin: ganz übernommen, nichts offen',data[0].name==='Ersatz'&&plans.length===1&&JSON.parse(srv.data)[0].name==='Ersatz'&&!sbHasPending()&&!calls.some(c=>/^PATCH/.test(c)),calls.join(' | '));
+   window.fetch=oF;sbConnected=oC;uiDialog=oD;sbBase=null;data=[];plans=[];ferien=[];ferienWunsch=[];}
   return R;
 });
 for(const r of res)console.log((r[1]?'✓ ':'✗ ')+r[0]+(r[2]?'  '+r[2]:''));

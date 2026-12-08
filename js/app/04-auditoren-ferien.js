@@ -180,9 +180,22 @@ async function confirmWunsch(id){
   if(sbConnected){const ok=await sbFetch('rpc/is_app_admin',{method:'POST',body:'{}'});
     if(ok!==true){showToast(ok===false?'⚠ Keine Admin-Berechtigung in der Datenbank – Wunsch bleibt bestehen':'⚠ Berechtigung konnte nicht geprüft werden (Verbindung?) – bitte nochmals versuchen',6000);return;}}
   if(changed())return stop(changed());
+  const fid=Date.now(),fer={id:fid,auditor:snap.auditor,von:snap.von,bis:snap.bis,label:snap.label==='Wunsch'?'Ferien':snap.label};
+  // Mit supabase/admin-funktionen.sql: alles in EINEM Datenbank-Vorgang (Rolle, Ferien anlegen, Wunsch entfernen – ganz oder gar nicht)
+  if(sbConnected&&sbBase){
+    if(!await sbLock()){showToast('⚠ Speichern läuft noch – bitte gleich nochmals versuchen',4000);return;}
+    let r;try{r=await sbRpcRow('app_approve_wish',{wish:{id:snap.id,auditor:snap.auditor,von:snap.von,bis:snap.bis,label:snap.label||''},fer,who:currentUser||null});
+      if(r.row)sbMergeRemote(r.row);}
+    finally{sbUnlock();}
+    if(r.row){log('Ferien bestätigt ✓ (Wunsch)',snap.auditor,'#10B981','');sbWriteLog(['Wunschferien bewilligt','  + '+mgItemName('ferien',fer),'  − '+mgItemName('ferienWunsch',snap)]);
+      renderWunschList();renderWunschChart();renderFerList();renderFerChart();showToast('✓ Bestätigt und übernommen: '+snap.auditor);return;}
+    if(!r.missing){
+      if(r.err==='AP_WISH_GONE'||r.err==='AP_WISH_CHANGED')return stop(r.err==='AP_WISH_GONE'?'gelöscht':'geändert');
+      showToast('⚠ Nicht bewilligt: '+sbRpcErrText(r.err)+' – Wunsch bleibt bestehen',6000);return;}
+    // Skript noch nicht ausgeführt: bisheriger Weg in zwei Schritten
+  }
   // Schritt 1: Ferien (aus dem bestätigten Inhalt, nicht aus einem inzwischen geänderten Wunsch)
-  const fid=Date.now();
-  ferien.push({id:fid,auditor:snap.auditor,von:snap.von,bis:snap.bis,label:snap.label==='Wunsch'?'Ferien':snap.label});
+  ferien.push(fer);
   log('Ferien bestätigt ✓ (Wunsch)',snap.auditor,'#10B981','');
   renderFerList();renderFerChart();saveNow();
   if(sbConnected||sbBase){

@@ -296,6 +296,11 @@ KW-Nummern auf 1–52 begrenzen oder mit `dateToKW()` vergleichen, ohne das Jahr
 - Admin-Schutz in der Datenbank (optional, `supabase/admin-schutz.sql` + Selbsttest `admin-schutz-selbsttest.sql`): Trigger
   `audit_state_guard_trg` verwirft bei Nicht-Admins Änderungen an ferien, auditors, auditorColors, ghostAudits, orsKey, auditTarget,
   deptMeta (ausser `_usage`) und Massenlöschungen (>10 Baustellen/Personen) – blockiert nie, verwirft nur. Neue Admin-Bereiche dort ergänzen.
+- Admin-Vorgänge «ganz oder gar nicht» (optional, `supabase/admin-funktionen.sql` + Selbsttest `admin-funktionen-selbsttest.sql`, ab v3.66):
+  `app_restore_backup(p)` (Backup laden) und `app_approve_wish(wish,fer,who)` (Wunschferien bewilligen) prüfen `is_app_admin()` und
+  schreiben in EINER Transaktion; Fehlercodes `AP_NOT_ADMIN`/`AP_WISH_GONE`/`AP_WISH_CHANGED`. App: `sbLock`/`sbRpcRow`/`sbUnlock`
+  (Sync angehalten, Antwortzeile via `sbMergeRemote`); fehlt die Funktion (404/PGRST202) → bisheriger Weg (Rückfall).
+  Neue Spalten auch dort in der Funktion `app_restore_backup` ergänzen.
 - RLS ist auf allen Tabellen aktiv; Zugriff nur für angemeldete Benutzer, Verlauf und
   Protokoll nur für Admins. Löschen der Zeile `audit_state` ist nicht erlaubt.
 

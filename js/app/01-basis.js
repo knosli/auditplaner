@@ -355,10 +355,17 @@ function backupCheck(p){
 async function loadJSON(file,fromModal=false){if(!file)return;if(!await askAdminPw('Backup laden (ersetzt die Daten für alle Benutzer)'))return;
   // Review v3.65 H5: Voll-Admin-Recht JETZT in der Datenbank prüfen (nicht nur die Anzeige) – sonst würde der Server nur einen Teil übernehmen
   if(!await sbAdminNow('Backup laden'))return;
-  const r=new FileReader();r.onload=e=>{
+  const r=new FileReader();r.onload=async e=>{
   const st=document.getElementById('json-st');
   let p;try{p=JSON.parse(e.target.result);}catch(ex){showToast('⚠ Fehler: Datei ist kein lesbares JSON',4000);return;}
   const err=backupCheck(p);if(err){if(st)st.textContent='⚠ '+err;showToast('⚠ Sicherung nicht geladen: '+err,6000);return;}
+  // Sync während des ganzen Ladens anhalten (kein normales Speichern eines halben Stands dazwischen)
+  const sync=!!(sbConnected&&sbBase),locked=sync&&await sbLock();
+  if(sync&&!locked){const m='Speichern läuft noch – bitte gleich nochmals versuchen';if(st)st.textContent='⚠ '+m;showToast('⚠ '+m,5000);return;}
+  try{await loadJSONApply(p,st,fromModal);}finally{if(locked)sbUnlock();}
+};r.readAsText(file);}
+// Übernahme einer geprüften Sicherung (läuft bei Team-Sync unter sbLock)
+async function loadJSONApply(p,st,fromModal){
   const vals={};for(const f in SB_FIELDS)if(p[f]!==undefined&&p[f]!==null)vals[f]=p[f];
   if(!vals.orsKey)delete vals.orsKey;                      // ohne Schlüssel: eingerichteten Routen-Dienst behalten
   // Übernahme mit Rückfall: scheitert ein Feld beim Übernehmen, wird der alte Stand wiederhergestellt (kein Speichern, kein Sync)
@@ -369,8 +376,18 @@ async function loadJSON(file,fromModal=false){if(!file)return;if(!await askAdmin
   try{sbRefreshUI();if(typeof renderXL==='function')renderXL();}
   catch(ex){for(const f in before){try{SB_FIELDS[f].set(before[f]);}catch(e2){}}tlog=tlogBefore;try{sbRefreshUI();}catch(e3){}
     const m='Die Daten lassen sich nicht anzeigen ('+ex.message+')';if(st)st.textContent='⚠ '+m;showToast('⚠ Sicherung nicht geladen: '+m,6000);return;}
-  if(st)st.textContent=`✓ ${data.length} Baustellen, ${plans.length} Planungen`;_sbRestoring=true;saveNow();buildCalBS();if(fromModal)setTimeout(closeModal,1400);else showToast('✓ Sicherung geladen',2500);
-};r.readAsText(file);}
+  // Mit supabase/admin-funktionen.sql: ganze Sicherung in EINEM Datenbank-Vorgang (Admin-Rolle geprüft, ganz oder gar nicht)
+  if(sbConnected&&sbBase){
+    const back=()=>{for(const f in before){try{SB_FIELDS[f].set(before[f]);}catch(e2){}}tlog=tlogBefore;try{sbRefreshUI();}catch(e3){}};
+    const sent={};for(const f in vals)sent[f]=SB_FIELDS[f].get();const row=sbRowFrom(mgClone(sent));row.updated_by=currentUser||'';
+    const res=await sbRpcRow('app_restore_backup',{p:row});
+    if(res.row)sbMergeRemote(res.row);else if(!res.missing)back();
+    if(res.row){saveLocal();sbWriteLog(['Sicherung geladen ('+data.length+' Baustellen, '+plans.length+' Planungen)']);}
+    else if(!res.missing){saveLocal();const m='Sicherung nicht geladen: '+sbRpcErrText(res.err)+' – es wurde nichts geändert';if(st)st.textContent='⚠ '+m;showToast('⚠ '+m,7000);return;}
+    else{_sbRestoring=true;saveNow();}   // Skript noch nicht ausgeführt: bisheriger Weg
+  }else{_sbRestoring=true;saveNow();}
+  if(st)st.textContent=`✓ ${data.length} Baustellen, ${plans.length} Planungen`;buildCalBS();if(fromModal)setTimeout(closeModal,1400);else showToast('✓ Sicherung geladen',2500);
+}
 
 
 
