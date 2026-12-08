@@ -72,7 +72,7 @@ Die App ist fest mit dem produktiven Supabase-Projekt verbunden (`SB_DEFAULT_URL
 | `.github/workflows/`, `deploy/`, `TESTUMGEBUNG.md`, `DEPLOY_INFOMANIAK.md` | Test-Kopie (GitHub Pages) und optionale Auslieferung auf Infomaniak |
 | `TOURGUIDE_AENDERUNGEN.md` | Änderungsbericht zu Tourguide und Handy-Navigation |
 
-Der **Einsatzlisten-Konverter** gehört nach `tools/Einsatzlisten_Konverter.html` (eigenständige HTML-Datei, läuft im Browser, keine Verbindung zum Planer, wird nicht mit der App ausgeliefert).
+Der **Einsatzlisten-Konverter** ist eine eigenständige HTML-Datei, die nur lokal liegt (nicht in diesem Repository, keine Verbindung zum Planer).
 
 ## Auslieferung
 

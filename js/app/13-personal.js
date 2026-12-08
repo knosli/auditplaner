@@ -243,7 +243,11 @@ function autoMapQuelle(q){
   const ql=q.toLowerCase();const depts=getAllDepts();
   const ex=depts.find(d=>d.toLowerCase()===ql);if(ex)return ex;
   const cont=depts.filter(d=>ql.includes(d.toLowerCase())).sort((a,b)=>b.length-a.length)[0];
-  return cont||'';
+  if(cont)return cont;
+  // Schreibweise tolerant: nur Buchstaben/Ziffern, doppelte Buchstaben wie einfache – der Konverter schreibt «Läderach Weibel AG»,
+  // die Abteilung heisst (historisch, Name bleibt wegen gespeicherter Daten) «Läderrach Weibel AG»
+  const nz=s=>s.toLowerCase().replace(/[^a-z0-9äöüàâéèêëïîôç]/g,'').replace(/(.)\1+/g,'$1');
+  const nq=nz(q);return nq&&depts.find(d=>nz(d)===nq)||'';
 }
 // ═══ Dieselbe Baustelle auf mehreren Einsatzlisten (z.B. Olten TB + EB), in getrennten Importen ═══
 // personalHistory-Einträge merken die Personen pro Liste (src:{quelle:anzahl}); ein Import ersetzt nur

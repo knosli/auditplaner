@@ -46,4 +46,4 @@ Befunde bitte mit Datei und Funktionsname, einem konkreten Beispiel (Eingabe →
   Die Live-Datenbank darf in der Test-Kopie nie vorkommen.
 - Erst nach erfolgreichem Test Pull Request nach `main` (= live). Nie ohne ausdrückliche Zustimmung des Nutzers mergen.
 - Einrichtung und Anleitung für Nicht-Fachleute: `TESTUMGEBUNG.md` (Infomaniak = optional, nicht eingerichtet: `DEPLOY_INFOMANIAK.md`). Der Nutzer ist kein Entwickler: Schritte einfach und genau erklären.
-- Der Einsatzlisten-Konverter liegt als eigenständige Datei in `tools/Einsatzlisten_Konverter.html` (keine Verbindung zum Planer, wird nicht ausgeliefert).
+- Der Einsatzlisten-Konverter liegt **nur lokal** in `Einsatzlisten/Einsatzlisten_Konverter/` (Entscheid Nutzer 2026-12-08: nie ins Repository/GitHub, per `.gitignore` ausgeschlossen; keine Verbindung zum Planer). Anleitung, Regeln und Tests dort im `README.md`, Test `node Einsatzlisten/Einsatzlisten_Konverter/tests/vergleich.js`. Die Bezeichnungen der Einheiten sind im Planer die «Quelle» → nicht umbenennen.
