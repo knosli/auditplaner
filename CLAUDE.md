@@ -276,6 +276,9 @@ KW-Nummern auf 1–52 begrenzen oder mit `dateToKW()` vergleichen, ohne das Jahr
   schreiben nicht) bis Download/Verwerfen. Offene Arbeit ohne bekannten Server-Stand (`at=null`) gilt nie als verwerfbar.
   Rettungsabfrage `sbLostWorth`: Merker enthält `fields`, `ids` (geänderte Einträge pro Liste) und `rev` (Version der lokalen Kopie,
   `anliker_local_rev`); passt `rev` nicht, werden alle Listen verglichen; bei id-Listen zählen nur eigene Einträge, nicht fremde Zusätze.
+  Seit v3.67 bleibt der Merker immer genau: `saveLocal` trägt bei offenen Änderungen `fields`/`ids`/`rev` sofort nach, `sbSyncMark(true)` ohne Angabe
+  behält die passende Angabe oder bestimmt sie neu (sonst sahen fremde Server-Änderungen nach einem Neustart wie verlorene eigene Arbeit aus);
+  `t` = Zeit der ältesten offenen Änderung (Anzeige «Stand …»).
   Verzögertes `save()` wird beim Verlassen/Hintergrund sofort lokal gesichert (`sbFlushLocal`).
   Spalte mit SQL-NULL = feldgerechter Leerwert (`sbEmptyOf`, in `sbParseRow` für Abruf UND Schreibantwort); Ausnahme: Spalte fehlte beim
   letzten Mal (Merker `miss`) → lokale Daten werden weitergeführt. `mgEq` vergleicht nach Inhalt (`mgCanon`, Schlüssel-Reihenfolge

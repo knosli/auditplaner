@@ -89,6 +89,19 @@ const res=await pg.evaluate(async()=>{
   {ok('M2 fremde zusätzliche Planung allein → keine Rettung',!sbLostWorth({},{plans:[{id:1,x:1}]},{plans:[{id:1,x:1},{id:2}]}));
    ok('M2 eigene Planung fehlt auf dem Server → Rettung',sbLostWorth({},{plans:[{id:1},{id:3}]},{plans:[{id:1}]}));
    ok('M3 Feldliste einer anderen lokalen Version wird nicht verwendet',sbLostWorth({fields:['ferien'],rev:'alt'},{plans:[{id:1},{id:3}],ferien:[]},{plans:[{id:1}],ferien:[]}));}
+  // v3.67: Merker bleibt genau, auch wenn ein Abgleich die lokale Kopie neu schreibt (sonst Frage «lokale Kopie» nach fremden Änderungen)
+  {const oB=sbBase,oT=sbBaseUpdatedAt,oP=sbPendingMem,oSync=localStorage.getItem(SB_SYNC_KEY),oPl=plans;
+   sbBase=mgClone(sbCollect());sbBaseUpdatedAt='T1';sbSyncMark(false);
+   save();clearTimeout(saveT);saveT=null;   // nur Nutzungszähler o.ä.: offen, aber keine eigene Liste geändert
+   let i=sbSyncInfo();ok('v3.67 save() ohne Änderung an Listen: Merker genau (keine Liste)',i.pending&&Array.isArray(i.fields)&&!i.fields.length&&i.rev===sbStoredRev(),JSON.stringify(i));
+   // Abgleich bringt fremde Änderung; lokale Kopie wird neu geschrieben (neue rev)
+   const rem=mgClone(sbBase);rem.plans=[...(rem.plans||[]),{id:'fremd1',kw:1}];sbBase=rem;sbBaseUpdatedAt='T2';plans=mgClone(rem.plans);saveLocal();sbSyncMark(true);
+   i=sbSyncInfo();ok('v3.67 nach Abgleich: Merker passt zur neuen Kopie',Array.isArray(i.fields)&&!i.fields.length&&i.rev===sbStoredRev(),JSON.stringify(i));
+   // Neustart: Server inzwischen weiter (T3), jemand hat eine Planung geändert → keine Rettungsfrage
+   const loc=mgClone(sbCollect()),srv=mgClone(loc);srv.plans=(srv.plans||[]).map(p=>p.id==='fremd1'?{...p,kw:2}:p);
+   ok('v3.67 nur fremde Änderung → keine Rettung',!sbLostWorth(i,loc,srv));
+   ok('v3.67 Zeitpunkt der lokalen Änderung im Merker',typeof i.t==='number');
+   sbBase=oB;sbBaseUpdatedAt=oT;sbPendingMem=oP;plans=oPl;if(oSync===null)localStorage.removeItem(SB_SYNC_KEY);else localStorage.setItem(SB_SYNC_KEY,oSync);}
   // M5: geänderter gemeinsamer Rundgang macht die Handy-Route ungültig
   {_mobDate='2030-01-07';const st=[{key:'P1',lat:47,lng:8,time:null,dur:40,loc:'a',pers:2}];
    _mobRoute={date:_mobDate,keys:['P1'],coords:{P1:{lat:47,lng:8}},times:{P1:null},durations:{P1:40},locs:{P1:'a'},pers:{P1:2},rules:mobRulesSig(),homeAddr:startAddr()||''};

@@ -176,6 +176,9 @@ function saveLocal(){
     localStorage.setItem('anliker_audit_target',String(window._auditTarget||0));
     // Versionsstempel der lokalen Kopie: die Feldliste im Merker gilt nur für genau diese Version (Review v3.65 M3)
     _sbLocalRev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);localStorage.setItem(SB_REV_KEY,_sbLocalRev);
+    // v3.67: Merker sofort zur neuen Version passend nachführen – sonst fehlt nach einem Neustart die genaue Liste der eigenen
+    // Änderungen und fremde Server-Änderungen sähen wie verlorene eigene Arbeit aus (unnötige Frage «lokale Kopie»)
+    if(sbBase&&sbPendingMem)sbSyncMark(true,sbDirtyInfo());
     if(sbLocalErr){sbLocalErr=null;renderSyncState();}
   }catch(e){
     // z.B. Browser-Speicher voll: nicht still schlucken – sichtbar machen (Anzeige oben, einmal ein Hinweis)
@@ -203,11 +206,17 @@ function sbSyncMark(pending,dirty){
   if(_sbHoldLocal)return;   // alte lokale Kopie samt Merker bleibt unverändert, bis die Rettung entschieden ist
   try{const prev=sbSyncInfo()||{};
     const o={at:sbBase?sbBaseUpdatedAt:(prev.at||null),url:sbUrl,user:(_authUser&&_authUser.email)||prev.user||'',pending:!!pending};
+    // Zeitpunkt der ältesten offenen eigenen Änderung (für die Anzeige «Stand …» in der Rettungsabfrage)
+    if(pending)o.t=prev.pending&&prev.t?prev.t:Date.now();
     // Spalten, die in der Datenbank fehlten: deren Daten liegen nur lokal (M1: wird die Spalte angelegt, ist sie zuerst NULL)
     const miss=sbBase?[...sbMissingCols]:prev.miss;if(Array.isArray(miss)&&miss.length)o.miss=miss;
     // Welche Listen/Einträge sind lokal geändert? (für die Rettungsabfrage nach einem Neustart; reine Nutzungszähler zählen nicht)
-    // ohne Angabe (save() direkt nach einer Änderung) = unbekannt → im Zweifel alle Listen vergleichen; sbMarkDirty trägt sie kurz danach ein.
     // rev = Version der lokalen Kopie, zu der die Angabe gehört (M3)
+    // v3.67: ohne Angabe nicht «unbekannt» schreiben: passt die bisherige Angabe noch zur gespeicherten Kopie, bleibt sie;
+    // sonst (z.B. nach Abgleich mit neuem Server-Stand) neu bestimmen
+    // (war nichts offen, entspricht die gespeicherte Kopie dem Server-Stand: noch keine geänderte Liste – günstig, save() ruft das bei jeder Änderung)
+    if(pending&&!dirty&&sbBase)dirty=!prev.pending&&prev.at===sbBaseUpdatedAt?{fields:[],ids:{},rev:sbStoredRev()}
+      :prev.pending&&Array.isArray(prev.fields)&&prev.rev&&prev.rev===sbStoredRev()?prev:sbDirtyInfo();
     if(pending&&dirty&&Array.isArray(dirty.fields)){o.fields=dirty.fields;if(dirty.ids)o.ids=dirty.ids;if(dirty.rev)o.rev=dirty.rev;}
     localStorage.setItem(SB_SYNC_KEY,JSON.stringify(o));
   }catch(e){}
@@ -221,7 +230,7 @@ function sbDirtyInfo(){
   fields.forEach(f=>{const l=cur[f],b=sbBase[f];
     if(Array.isArray(l)&&Array.isArray(b)&&mgHasIds(l)&&mgHasIds(b)){const B=new Map(b.map(x=>[String(x.id),x])),L=new Map(l.map(x=>[String(x.id),x]));
       ids[f]=[...new Set([...L.keys(),...B.keys()])].filter(id=>!mgEq(L.get(id),B.get(id)));}});
-  return{fields,ids,rev:_sbLocalRev};
+  return{fields,ids,rev:_sbLocalRev||sbStoredRev()};
 }
 function sbDirtyFields(){const d=sbDirtyInfo();return d&&d.fields;}
 // Nach save()/saveNow() (verzögert, nicht bei jedem Tastendruck): geänderte Listen im Merker festhalten
@@ -403,7 +412,7 @@ function sbMergeRemote(row){
   const selBefore=selId?JSON.stringify(data.find(e=>e.id===selId)||null):null;
   // H1: Rettungskopie dauerhaft sichern, BEVOR der Server-Stand die lokale Kopie überschreibt. Geht das nicht (Speicher voll),
   // bleibt die bisherige lokale Kopie samt Merker im Browser (_sbHoldLocal), bis sie heruntergeladen oder verworfen ist.
-  if(lostCopy){const rec=sbKeepLostCopy(lostCopy,info.user||me);
+  if(lostCopy){const rec=sbKeepLostCopy(lostCopy,info.user||me,info.t);
     if(!rec.saved){_sbHoldLocal=rec.id;console.warn('Rettungskopie nur im Arbeitsspeicher – lokale Kopie bleibt unverändert');}}
   sbBase=mgClone(remote);sbBaseUpdatedAt=row.updated_at;
   sbApply(next);
@@ -421,8 +430,8 @@ function sbLostStored(){
   if(a&&!Array.isArray(a))a=a.vals?[{...a,id:a.id||'alt'}]:[];   // Format bis v3.65: ein einzelner Eintrag
   return Array.isArray(a)?a.filter(r=>r&&r.vals):[];
 }
-function sbKeepLostCopy(vals,user){
-  const rec={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),at:new Date().toISOString(),url:sbUrl,user:user||'',vals:backupVals(vals)};
+function sbKeepLostCopy(vals,user,t){
+  const rec={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),at:new Date(t||Date.now()).toISOString(),url:sbUrl,user:user||'',vals:backupVals(vals)};
   try{localStorage.setItem(SB_LOST_KEY,JSON.stringify([...sbLostStored(),rec]));rec.saved=true;}
   catch(e){console.warn('Lokale Kopie nur im Arbeitsspeicher:',e);rec.saved=false;}
   _sbLostMem.push(rec);
